@@ -93,7 +93,13 @@ if (Test-Path "backend\.env") {
     $token = & $vpy -c "import secrets; print(secrets.token_urlsafe(24))"
     $pepper= & $vpy -c "import secrets; print(secrets.token_urlsafe(32))"
 
-    $env_text = Get-Content "backend\.env" -Raw
+    # ต้องระบุว่าอ่านเป็น UTF-8 เสมอ Get-Content บน Windows PowerShell 5.1 อ่านไฟล์ที่ไม่มี BOM
+    # เป็น codepage ของระบบ (cp1252) ภาษาไทยในคอมเมนต์จะถูกแปลงผิด แล้วตอนเขียนกลับเป็น UTF-8
+    # จะกลายเป็นตัวอักษรเพี้ยนทั้งไฟล์ (เข้ารหัสซ้ำสองชั้น) ค่าคีย์เป็น ASCII จึงไม่มีอาการให้เห็น
+    $env_text = [System.IO.File]::ReadAllText(
+        (Join-Path $repo "backend\.env"),
+        (New-Object System.Text.UTF8Encoding $false)
+    )
     $env_text = $env_text -replace "(?m)^ENCRYPTION_KEY=.*$", "ENCRYPTION_KEY=$key"
     $env_text = $env_text -replace "(?m)^ADMIN_TOKEN=.*$",    "ADMIN_TOKEN=$token"
     $env_text = $env_text -replace "(?m)^HASH_PEPPER=.*$",    "HASH_PEPPER=$pepper"
