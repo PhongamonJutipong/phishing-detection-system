@@ -3,26 +3,6 @@
 # ตัวอย่างคำสั่ง build ตรง ๆ (ปกติใช้ผ่าน docker compose แทน):
 #   docker build -f backend/Dockerfile -t phishing-backend .
 
-# ---------- ขั้นที่ 1: build หน้าเว็บ Angular ----------
-# แยกเป็นคนละขั้นเพื่อไม่ให้ Node.js และ node_modules (หลายร้อย MB) ติดไปกับ image สุดท้าย
-# image ที่ได้จึงมีแต่ไฟล์ static ที่ build เสร็จแล้วเท่านั้น
-FROM node:24-slim AS web-builder
-
-# วางไว้ที่ /build/frontend เพื่อจำลองโครงสร้างโฟลเดอร์เดียวกับในโปรเจค
-# เพราะ angular.json ตั้ง outputPath เป็น "../backend/app/web" ซึ่งอ้างอิงตำแหน่งสัมพัทธ์
-# ผลลัพธ์จึงไปอยู่ที่ /build/backend/app/web
-WORKDIR /build/frontend
-
-# ติดตั้ง dependencies ก่อนคัดลอกซอร์ส เพื่อให้ Docker cache layer นี้ไว้
-# npm ci ใช้ package-lock.json ตรง ๆ จึงได้เวอร์ชันเดิมทุกครั้งที่ build
-COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
-
-COPY frontend/ ./
-RUN npm run build
-
-
-# ---------- ขั้นที่ 2: backend ----------
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -35,10 +15,6 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY common/ ./common/
 COPY backend/app/ ./backend/app/
-
-# หน้าเว็บที่ build เสร็จจากขั้นที่ 1 ต้องมาก่อน pip install
-# เพราะประกาศเป็น package-data ของแพ็กเกจ app จึงถูกคัดลอกเข้า site-packages ตอนติดตั้ง
-COPY --from=web-builder /build/backend/app/web/ ./backend/app/web/
 
 # ติดตั้งทั้ง dependencies และตัวโปรเจคเป็นแพ็กเกจจริงในคำสั่งเดียว
 # ใช้ pyproject.toml เป็นแหล่งข้อมูลเดียว ไม่ต้องมี requirements.txt ที่ระบุเวอร์ชันซ้ำ

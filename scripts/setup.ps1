@@ -3,7 +3,7 @@
 #   scripts\setup.bat              <- วิธีที่ง่ายที่สุด
 #   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 [-SkipRun]
 #
-# ทำให้ครบตั้งแต่สร้าง virtual environment ไปจนถึงระบบรันอยู่และเปิดหน้าเว็บให้
+# ทำให้ครบตั้งแต่สร้าง virtual environment ไปจนถึง backend รันอยู่พร้อมให้ส่วนขยายเรียกใช้
 # ใส่ -SkipRun ถ้าต้องการติดตั้งอย่างเดียวโดยไม่เริ่มระบบ
 #
 # รันซ้ำได้ปลอดภัย ไม่เขียนทับ .venv, backend\.env หรือโมเดลที่มีอยู่แล้ว
@@ -129,37 +129,16 @@ if ((Test-Path "backend\ml_model\en\naive_bayes_model.pkl") -and
     Warn "โมเดลนี้เทรนจากชุดข้อมูลจำลอง ใช้ทดสอบระบบเท่านั้น ห้ามนำค่าความแม่นยำไปรายงาน"
 }
 
-# ------------------------------------------------------------ 6. หน้าเว็บ
-Step 6 "ติดตั้งและ build หน้าเว็บ Angular"
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-    Warn "ยังไม่ได้ติดตั้ง Node.js - https://nodejs.org/ (ต้องการเวอร์ชัน 20 ขึ้นไป)"
-    Warn "ติดตั้งแล้วรันสคริปต์นี้ซ้ำ ระบบจะให้บริการเฉพาะ API จนกว่าจะ build หน้าเว็บ"
-} else {
-    Push-Location frontend
-    try {
-        if (Test-Path "node_modules/.bin/ng.cmd") {
-            Ok "ติดตั้ง dependencies ไว้แล้ว ข้ามขั้นตอนนี้"
-        } else {
-            # npm ci ใช้ package-lock.json ตรง ๆ จึงได้เวอร์ชันเดิมทุกครั้ง
-            npm ci
-            if ($LASTEXITCODE -ne 0) { throw "ติดตั้ง dependencies ของหน้าเว็บไม่สำเร็จ" }
-        }
-        npm run build
-        if ($LASTEXITCODE -ne 0) { throw "build หน้าเว็บไม่สำเร็จ" }
-    } finally { Pop-Location }
-    Ok "build หน้าเว็บเสร็จ (ผลลัพธ์อยู่ที่ backend/app/web)"
-}
-
-# ------------------------------------------------------------------ 7. เทสต์
-Step 7 "รันเทสต์เพื่อยืนยันว่าทุกอย่างพร้อม"
+# ------------------------------------------------------------------ 6. เทสต์
+Step 6 "รันเทสต์เพื่อยืนยันว่าทุกอย่างพร้อม"
 & $vpy -m pytest -q
 if ($LASTEXITCODE -ne 0) {
     Write-Host "`nเทสต์ไม่ผ่าน - ดูข้อความข้างบนประกอบ" -ForegroundColor Red
     exit 1
 }
 
-# ------------------------------------------------------------------- 8. Docker
-Step 8 "ตรวจ Docker"
+# ------------------------------------------------------------------- 7. Docker
+Step 7 "ตรวจ Docker"
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Warn "ยังไม่ได้ติดตั้ง Docker Desktop - https://www.docker.com/products/docker-desktop/"
     Warn "ติดตั้งแล้วรันสคริปต์นี้ซ้ำอีกครั้ง ส่วนที่ทำไปแล้วจะถูกข้าม"
@@ -207,13 +186,13 @@ if ($SkipRun) {
     exit 0
 }
 
-# --------------------------------------------------------------- 9. รันระบบ
-Step 9 "สร้าง image และเริ่มระบบ (ครั้งแรกใช้เวลาหลายนาที)"
+# --------------------------------------------------------------- 8. รันระบบ
+Step 8 "สร้าง image และเริ่มระบบ (ครั้งแรกใช้เวลาหลายนาที)"
 docker compose up -d --build
 if ($LASTEXITCODE -ne 0) { throw "เริ่มระบบไม่สำเร็จ ดูข้อความข้างบนประกอบ" }
 
-# ------------------------------------------------------------ 10. ตรวจว่าใช้ได้
-Step 10 "รอให้ระบบพร้อมรับคำขอ"
+# ------------------------------------------------------------- 9. ตรวจว่าใช้ได้
+Step 9 "รอให้ระบบพร้อมรับคำขอ"
 $ready = $false
 $deadline = (Get-Date).AddMinutes(3)
 while ((Get-Date) -lt $deadline) {
@@ -235,10 +214,13 @@ Ok "ระบบพร้อมใช้งาน (โมเดลโหลด�
 Write-Host "`nติดตั้งเสร็จสมบูรณ์" -ForegroundColor Green
 Write-Host @"
 
-เปิดใช้งานได้ที่
-    http://127.0.0.1:8000/            หน้าแรก
-    http://127.0.0.1:8000/scan.html   หน้าตรวจสอบอีเมล
+API พร้อมรับคำขอจากส่วนขยายที่ http://127.0.0.1:8000/api/v1/analyze
     http://127.0.0.1:8000/docs        เอกสาร API
+
+ติดตั้งส่วนขยาย Chrome
+    1. เปิด chrome://extensions แล้วเปิดสวิตช์ Developer mode
+    2. กด Load unpacked แล้วเลือกโฟลเดอร์ $repo\extension
+    3. เปิด Gmail (รีโหลดแท็บถ้าเปิดค้างไว้) แล้วเปิดอ่านอีเมล
 
 คำสั่งที่ใช้บ่อย
     docker compose logs -f backend    ดู log
@@ -247,4 +229,3 @@ Write-Host @"
 
 อ่านรายละเอียดทั้งหมดได้ที่ docs\SETUP.md
 "@
-Start-Process "http://127.0.0.1:8000/scan.html"

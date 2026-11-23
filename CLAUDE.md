@@ -4,7 +4,8 @@
 สำหรับมนุษย์ที่เพิ่งเข้าโปรเจค ให้อ่าน [docs/SETUP.md](docs/SETUP.md) แทน
 
 ระบบตรวจจับอีเมลฟิชชิงด้วย NLP เป็นปริญญานิพนธ์ ประกอบด้วย ML pipeline (`ml/`),
-FastAPI + PostgreSQL (`backend/`), หน้าเว็บ Angular (`frontend/`) และส่วนขยาย Chrome (`extension/`)
+FastAPI + PostgreSQL (`backend/`) และส่วนขยาย Chrome (`extension/`)
+ผู้ใช้ใช้งานผ่านส่วนขยายเท่านั้น **ไม่มีหน้าเว็บและไม่มีระบบบัญชีผู้ใช้** (เอาออกเมื่อ 2026-11-23 ดู decisions.md ข้อ 15)
 
 ---
 
@@ -33,10 +34,9 @@ FastAPI + PostgreSQL (`backend/`), หน้าเว็บ Angular (`frontend/`
 ใครอ่านฐานข้อมูลได้ก็ประกอบเนื้อหาอีเมลกลับได้ แม้ `body_encrypted` จะเข้ารหัสไว้
 เปิดได้เฉพาะตอนเก็บข้อมูลทำวิจัยและต้องแจ้งผู้ใช้
 
-ระบบบัญชีผู้ใช้ก็ใช้หลักเดียวกัน **ห้ามผูกผลการตรวจอีเมลกับ `user_id`** (จะรู้ว่าใครได้อีเมลแบบไหน)
+ถ้าวันหนึ่งจะเพิ่มระบบบัญชีผู้ใช้กลับมา **ห้ามผูกผลการตรวจอีเมลกับตัวผู้ใช้** (จะรู้ว่าใครได้อีเมลแบบไหน)
 และห้ามเก็บอีเมลหรือ token เป็นข้อความธรรมดา ถ้าแก้เนื้อหานโยบายความเป็นส่วนตัว
-ต้องเปลี่ยนเลขฉบับให้ตรงกันทั้ง `privacy_policy_version` ใน `backend/app/config.py`
-และ `POLICY_VERSION` ใน `frontend/src/app/pages/privacy.ts`
+ต้องเปลี่ยนเลขฉบับและวันที่ทั้งส่วนไทยและอังกฤษใน `docs/privacy-policy.md` (ตอนนี้เลขฉบับอยู่ที่นั่นที่เดียว)
 
 ---
 
@@ -57,7 +57,7 @@ FastAPI + PostgreSQL (`backend/`), หน้าเว็บ Angular (`frontend/`
 
 ตารางเทียบ 5 อัลกอริทึมตามบทที่ 3.3.3 อยู่ที่ `ml/results/algorithm_comparison_{en,th}.csv`
 
-เทสต์ปัจจุบัน **59 ข้อ** ต้องผ่านทั้งหมดก่อน commit
+เทสต์ปัจจุบัน **48 ข้อ** ต้องผ่านทั้งหมดก่อน commit
 
 ---
 
@@ -70,9 +70,6 @@ FastAPI + PostgreSQL (`backend/`), หน้าเว็บ Angular (`frontend/`
 **CWD สำคัญตอนรัน uvicorn เอง** `app/config.py` ใช้ `env_file=".env"` ซึ่งอิงโฟลเดอร์ปัจจุบัน
 ถ้ารันจาก repo root จะหา `backend/.env` ไม่เจอ แล้ว `ENCRYPTION_KEY` กลายเป็นค่าว่าง
 **โดยไม่มีข้อความเตือนชัดเจน** ต้อง `cd backend` ก่อนเสมอ (ใน container ไม่มีปัญหานี้)
-
-**`StaticFiles` โยน exception ไม่ได้คืน response 404** การเช็ค `status_code` จึงไม่ทำงาน
-`SpaStaticFiles` ใน `backend/app/main.py` ต้องดักที่ `StarletteHTTPException`
 
 **PowerShell กับโปรแกรมภายนอก** `docker info *>$null` ทำให้สคริปต์ตายเมื่อ `$ErrorActionPreference = "Stop"`
 เพราะ PowerShell ถือว่า stderr ของโปรแกรมภายนอกเป็น error เมื่อมี redirect
@@ -110,17 +107,14 @@ FastAPI + PostgreSQL (`backend/`), หน้าเว็บ Angular (`frontend/`
 pyproject.toml          แหล่งเดียวของ dependencies + ตั้งค่า pytest + ประกาศแพ็กเกจ
 common/                 โค้ดที่ ml/ และ backend/ ใช้ร่วมกัน (ตัดคำ ตรวจภาษา)
 ml/                     สคริปต์เตรียมข้อมูลและเทรน (ไม่ใช่แพ็กเกจ รันตรง ๆ)
-backend/app/            แพ็กเกจ `app` — FastAPI
-backend/app/web/        ผลลัพธ์ build ของ Angular (ไม่อยู่ใน git)
-frontend/               Angular 22 standalone + signals + lazy loading
-extension/              Chrome Extension MV3
+backend/app/            แพ็กเกจ `app` — FastAPI (API อย่างเดียว ไม่เสิร์ฟหน้าเว็บ)
+extension/              Chrome Extension MV3 — ช่องทางใช้งานเดียวของผู้ใช้
 ```
 
 ```bash
 pip install -e ".[ml,dev]"          # ติดตั้งครบสำหรับพัฒนา
-python -m pytest                    # 59 ข้อ ต้องผ่านหมด
+python -m pytest                    # 48 ข้อ ต้องผ่านหมด
 scripts\train.bat                   # เทรนใหม่จากข้อมูลที่ preprocess ไว้แล้ว แสดงความคืบหน้า + เก็บ log
-cd frontend && npm run build        # ผลลัพธ์ไป backend/app/web
 docker compose up -d --build        # ทั้งระบบ
 ```
 
@@ -150,13 +144,8 @@ registry สาธารณะ (npm / PyPI / Docker Hub) เท่านั้�
 
 1. **ข้อมูลภาษาไทยจริง** — สำคัญที่สุด ตอนนี้มี 2,508 ฉบับแต่เป็นข้อมูลสังเคราะห์ทั้งหมด
    ผู้ใช้จะหามาให้เมื่อขอ
-2. ระบบบัญชี (`app_user`, `user_session`) ยังไม่มี**ลืมรหัสผ่าน** และ**ยืนยันอีเมลสำหรับผู้ที่สมัครด้วยรหัสผ่าน**
-   (ผู้ที่เข้าสู่ระบบด้วย Google ถือว่า Google ยืนยันอีเมลให้แล้ว — ดูข้อ 5)
-   และ**สองตารางนี้ไม่อยู่ในพจนานุกรมข้อมูลบทที่ 3** ถ้าจะใส่ในเล่มต้องเพิ่มเอง
-   ตอนนี้มีคอลัมน์เพิ่มจากในเล่มอีกด้วย: `password_hash` เป็น NULL ได้ และมี `google_linked_at`
-3. rate limit นับแยกต่อโปรเซส (ตอนนี้ 4 โปรเซส) login/สมัครหารเพดานด้วยจำนวนโปรเซสแล้ว
-   แต่ `/analyze` ยังเป็นได้ถึง 60 x 4 ครั้งต่อนาทีต่อ IP ถ้าต้องการเพดานรวมที่แม่นยำต้องย้ายไป Redis
-4. **ขยายส่วนขยายให้รองรับผู้ให้บริการอีเมลอื่นนอกจาก Gmail** (เริ่ม 2026-09-29 ขอบเขตรอบนี้คือ Outlook Web เจ้าเดียว)
+2. rate limit นับแยกต่อโปรเซส (ตอนนี้ 4 โปรเซส) `/analyze` จึงเป็นได้ถึง 60 x 4 ครั้งต่อนาทีต่อ IP ถ้าต้องการเพดานรวมที่แม่นยำต้องย้ายไป Redis
+3. **ขยายส่วนขยายให้รองรับผู้ให้บริการอีเมลอื่นนอกจาก Gmail** (เริ่ม 2026-09-29 ขอบเขตรอบนี้คือ Outlook Web เจ้าเดียว)
 
    ฝั่ง backend ไม่ต้องแก้ `/api/v1/analyze` รับข้อความล้วนอยู่แล้ว
    **CORS ไม่เกี่ยว** — `email_scanner.js` ส่งผ่าน `chrome.runtime.sendMessage` แล้ว `background.js`
@@ -175,32 +164,17 @@ registry สาธารณะ (npm / PyPI / Docker Hub) เท่านั้�
    **ยังไม่ได้ทำ**
    - **selector ของ Outlook ใน `providers.js` ยังไม่ได้ยืนยันกับหน้าจริง** เป็นเพียงตัวเลือกตั้งต้น
      ที่อิง role/aria ต้องรัน `scripts/selector_probe.js` บนหน้า Outlook จริงแล้วนำผลมาแก้
-   - ข้อความผู้ใช้ **ต้องแก้ทั้งไทยและอังกฤษ**: `extension/popup.js`,
-     `frontend/src/app/core/i18n.service.ts` (4 จุด)
-   - เอกสาร: `README.md` (4 จุด), `docs/chrome-web-store-listing.md` (8 จุด),
-     `docs/SETUP.md` (3 จุด), `docs/privacy-policy.md` (2 จุด)
+   - ข้อความผู้ใช้ **ต้องแก้ทั้งไทยและอังกฤษ**: `extension/popup.js`
+   - เอกสาร: `README.md`, `docs/chrome-web-store-listing.md`, `docs/SETUP.md`, `docs/privacy-policy.md`
+     (จำนวนจุดที่เคยนับไว้เปลี่ยนไปหลังเอาหน้าเว็บออก ให้ค้นคำว่า Gmail ใหม่ก่อนแก้)
    - `backend/app/schemas.py` คำอธิบาย `email_id` ที่เขียนว่า "(จาก Gmail)"
-   - **แก้ `docs/privacy-policy.md` เมื่อไร ต้องบั๊มเลขฉบับให้ตรงกันทั้ง `privacy_policy_version`
-     ใน `backend/app/config.py` และ `POLICY_VERSION` ใน `frontend/src/app/pages/privacy.ts`** ตามกฎข้อ 3
-     ยังไม่ควรบั๊มจนกว่า Outlook จะยืนยันว่าใช้ได้จริง จะได้ไม่ต้องบั๊มสองรอบ
+   - **แก้ `docs/privacy-policy.md` เมื่อไร ต้องบั๊มเลขฉบับและวันที่ทั้งส่วนไทยและอังกฤษ** ตามกฎข้อ 3
+     (ฉบับปัจจุบัน `2026-11-23` บั๊มไปแล้วตอนเอาระบบบัญชีออก) แก้เรื่อง Outlook เมื่อยืนยันว่าใช้ได้จริงแล้วเท่านั้น
 
-   **เทสต์**: `pytest` ไม่ครอบคลุม `extension/` เลย การที่ 59 ข้อผ่านจึงไม่ได้แปลว่าส่วนขยายไม่พัง
-   ตรวจด้วย `node --check` และฮาร์เนส jsdom (jsdom 28 ติดมากับ `frontend/node_modules` อยู่แล้ว)
+   **เทสต์**: `pytest` ไม่ครอบคลุม `extension/` เลย การที่ 48 ข้อผ่านจึงไม่ได้แปลว่าส่วนขยายไม่พัง
+   ตรวจด้วย `node --check` และฮาร์เนส jsdom ซึ่ง**ต้องติดตั้ง jsdom เอง**จาก npm แล้ว
+   (เดิมติดมากับ `frontend/node_modules` แต่โฟลเดอร์นั้นถูกลบไปพร้อมหน้าเว็บ)
    ถ้าจะเก็บฮาร์เนสไว้ถาวรต้องตัดสินใจเรื่องที่วางไฟล์กับวิธีรันก่อน ยังไม่ได้ทำ
-
-5. **เข้าสู่ระบบด้วยบัญชี Google — ทำแล้ว แต่ยังไม่ได้ทดสอบกับ Google จริง**
-   ค่าเริ่มต้นคือปิด (`GOOGLE_CLIENT_ID` ว่าง) หน้าเว็บจะไม่แสดงปุ่มและไม่ติดต่อ Google เลย
-   ใช้วิธีตรวจ **ID token** ไม่ใช่ OAuth code flow จึง**ไม่ต้องมี client secret**
-   และไม่ต้องจัดการ redirect — ดู `docs/SETUP.md` หัวข้อเปิดการเข้าสู่ระบบด้วย Google
-
-   **ยังเหลือ**: ต้องสร้าง OAuth client ID ใน Google Cloud Console แล้วทดสอบ flow จริง
-   เทสต์ทั้ง 20 ข้อใช้ตัวตรวจลายเซ็นปลอม (แทนที่ `google.oauth2.id_token.verify_oauth2_token`)
-   จึงพิสูจน์ได้แค่ตรรกะของเรา ไม่ได้พิสูจน์ว่าต่อกับ Google ได้จริง
-
-   **กฎที่ต้องรักษาไว้**: `sign_in_with_google()` รับได้เฉพาะอีเมลที่ตรวจ token มาแล้ว
-   ห้ามเรียกด้วยอีเมลที่ผู้ใช้พิมพ์เอง ไม่งั้นสวมรอยเป็นเจ้าของอีเมลใดก็ได้
-   และถ้าอีเมลมีบัญชีแบบรหัสผ่านอยู่แล้วต้องขอรหัสผ่านเดิมก่อนผูก (กัน pre-registration takeover
-   เพราะระบบยังไม่มีการยืนยันอีเมลตอนสมัคร)
 
 ---
 

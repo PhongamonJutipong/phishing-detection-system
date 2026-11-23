@@ -14,7 +14,7 @@
 >
 > สคริปต์จะทำให้ครบตั้งแต่สร้าง virtual environment ติดตั้ง dependencies
 > สร้างไฟล์ตั้งค่าพร้อมสุ่มกุญแจเข้ารหัส เทรนโมเดล รันเทสต์ เปิด Docker Desktop
-> สร้าง image เริ่มระบบ รอจนพร้อม แล้วเปิดหน้าเว็บให้อัตโนมัติ
+> สร้าง image เริ่มระบบ แล้วรอจน API พร้อมให้ส่วนขยายเรียกใช้
 >
 > **สำคัญ:** ไฟล์โมเดล `.pkl` ไม่ได้อยู่ใน git ต้องเทรนเองก่อนถึงจะรันระบบได้
 > (สคริปต์ข้างบนทำให้แล้ว)
@@ -41,14 +41,7 @@ phishing-detection-system/
 │       ├── db/models.py         # 6 ตารางตาม ER diagram (ตารางที่ 3.9–3.14)
 │       ├── db/database_manager.py  # Class DatabaseManager (checkData, encrypt, saveSecureLog, getFeedbackData)
 │       ├── services/phishing_analyzer.py  # Class PhishingAnalyzer (processRequest, generateResponse)
-│       ├── api/routes.py        # REST API
-│       └── web/                 # ผลลัพธ์ build ของ Angular (ไม่อยู่ใน git สร้างด้วย npm run build)
-│
-├── frontend/                    # หน้าเว็บ Angular 22 (standalone components + signals)
-│   └── src/app/
-│       ├── core/               # ApiService, I18nService (ไทย/อังกฤษ), ชนิดข้อมูลของ API
-│       ├── shared/             # แถบนำทาง ส่วนท้าย ไอคอน
-│       └── pages/              # home, scan, dashboard, login, register, account, privacy (lazy load ทุกหน้า)
+│       └── api/routes.py        # REST API
 │
 ├── extension/                   # Chrome Extension (Manifest V3)
 │   ├── config.js                # Class Config
@@ -96,29 +89,10 @@ pip install .                 # เฉพาะที่ระบบต้อง
 ไฟล์ `requirements*.txt` ทั้งสามยังอยู่เพื่อความเข้ากันได้ แต่ข้างในเป็นเพียงตัวชี้มาที่ `pyproject.toml`
 ไม่ได้ระบุเวอร์ชันซ้ำ จึงไม่มีทางที่สองที่จะไม่ตรงกัน
 
-## ช่องทางการใช้งาน 2 แบบ
+## ช่องทางการใช้งาน
 
-| แบบ | ใช้เมื่อ | ขั้นตอน |
-|---|---|---|
-| **หน้าเว็บ** `http://127.0.0.1:8000/scan` | ตรวจอีเมลที่คัดลอกมาจากที่ไหนก็ได้ / ใช้ตอนสาธิตและเก็บผลประเมิน | วางข้อความ -> กด **ตรวจสอบอีเมล** (หรือ Ctrl+Enter) |
-| **ส่วนขยาย Chrome** | ตรวจอัตโนมัติขณะเปิดอ่านใน Gmail | ติดตั้งครั้งเดียว แล้วเปิดอีเมลได้เลย |
-
-ทั้งสองแบบเรียก `POST /api/v1/analyze` ตัวเดียวกัน จึงได้ผลลัพธ์เหมือนกัน
-
-### หน้าเว็บ
-
-หน้าเว็บเป็น **Angular 22** (โค้ดอยู่ใน `frontend/`) build เป็นไฟล์ static แล้วเสิร์ฟจาก backend ตัวเดียวกับ API
-จึงไม่ต้องตั้งค่าที่อยู่เซิร์ฟเวอร์และไม่ติดปัญหา CORS
-
-เปิด `http://127.0.0.1:8000/scan` หลังรัน backend — ไม่ต้องติดตั้งหรือล็อกอิน มีปุ่ม **ใส่ตัวอย่างอีเมล** สำหรับสาธิต
-และสลับภาษาไทย/อังกฤษได้ที่มุมขวาบน ผลลัพธ์แสดงวงกลมเปอร์เซ็นต์ความเสี่ยง 3 สี, ประเภทของอีเมล,
-รายละเอียดการวิเคราะห์ และเนื้อหาอีเมลที่ไฮไลต์คำเสี่ยงไว้ (มุมขวาบนมีไฟสถานะบอกว่าระบบพร้อมใช้งานหรือไม่)
-
-ทุกหน้าสลับภาษาไทย/อังกฤษได้ทั้งหมด รวมหัวข้อในตารางของหน้าภาพรวม
-
-หน้าอื่นในชุดเดียวกัน: `/` หน้าแรกแนะนำระบบ, `/dashboard` หน้าภาพรวมผู้ดูแล (ข้อมูลจริงจาก `/api/v1/stats` กรอก `ADMIN_TOKEN` ก่อนดู),
-`/register` สมัครสมาชิก, `/login` เข้าสู่ระบบ, `/account` ดูข้อมูลและลบบัญชีได้เอง, `/privacy` นโยบายความเป็นส่วนตัว
-บัญชีเป็นทางเลือก ตรวจอีเมลได้โดยไม่ต้องเข้าสู่ระบบ และผลการตรวจไม่ผูกกับบัญชี
+ผู้ใช้ใช้งานผ่าน**ส่วนขยาย Chrome เท่านั้น** ตรวจอัตโนมัติขณะเปิดอ่านอีเมลใน Gmail ติดตั้งครั้งเดียวแล้วเปิดอีเมลได้เลย
+backend ให้บริการเฉพาะ API ที่ส่วนขยายเรียก ไม่มีหน้าเว็บและไม่มีระบบบัญชีผู้ใช้
 
 ## การทำงานของระบบ (UC-01)
 
@@ -135,18 +109,12 @@ pip install .                 # เฉพาะที่ระบบต้อง
 
 | Method | Path | คำอธิบาย |
 |---|---|---|
-| GET | `/` | หน้าแรก (แนะนำระบบ) |
-| GET | `/scan` `/dashboard` `/login` `/register` `/account` `/privacy` | เส้นทางของ Angular — เซิร์ฟเวอร์คืน `index.html` ให้แล้วแอปจัดการเส้นทางเอง |
 | POST | `/api/v1/analyze` | body: `{subject, sender, body_content, email_id?, time_stamp?}` -> `risk_score, risk_percentage, risk_level, classification, language, highlights, indicators, ...` (503 ถ้าโมเดลยังไม่พร้อม) |
 | GET | `/api/v1/health` | สถานะโมเดลแต่ละภาษา + ฐานข้อมูล |
 | GET | `/api/v1/model-info` | metadata ของโมเดลที่ใช้งานอยู่ |
 | POST | `/api/v1/model/reload` | โหลดโมเดลรุ่นใหม่โดยไม่ต้องรีสตาร์ต (header `X-Admin-Token`) |
 | GET | `/api/v1/stats` | สถิติการสแกน (header `X-Admin-Token`) |
-| POST | `/api/v1/auth/register` | `{email, password, accept_privacy_policy: true}` -> `{token, expires_at, user}` (409 ถ้าอีเมลซ้ำ) |
-| POST | `/api/v1/auth/login` | `{email, password, remember?}` -> `{token, expires_at, user}` (401 ข้อความเดียวกันทั้งอีเมลไม่มีและรหัสผิด) |
-| POST | `/api/v1/auth/logout` | ยกเลิก token ที่เซิร์ฟเวอร์ (header `Authorization: Bearer <token>`) |
-| GET | `/api/v1/auth/me` | ข้อมูลทั้งหมดที่เก็บเกี่ยวกับบัญชี (Bearer) |
-| DELETE | `/api/v1/auth/me` | `{password}` ลบบัญชีถาวร (Bearer, 403 ถ้ารหัสผิด) |
+| POST | `/api/v1/data/purge` | ลบข้อมูลที่เลยกำหนดเก็บ (header `X-Admin-Token`) |
 
 ## ขั้นตอนการใช้งาน
 
@@ -203,7 +171,7 @@ pip install .                 # เฉพาะที่ระบบต้อง
    - ค่าเริ่มต้นตั้งไว้แบบเน้นความเป็นส่วนตัว: **ไม่เก็บเนื้อหาอีเมล ไม่เก็บคำที่ตัดได้
      และลบข้อมูลอัตโนมัติเมื่อครบ 90 วัน** ถ้าต้องเก็บข้อมูลเพื่อทำวิจัยให้ตั้ง
      `STORE_EMAIL_CONTENT=true` และ `STORE_NLP_ARTIFACTS=true` (ดูคำเตือนใน `.env.example`)
-   - หน้าแรก: http://127.0.0.1:8000/ · หน้าตรวจสอบอีเมล: http://127.0.0.1:8000/scan · Swagger UI: http://127.0.0.1:8000/docs
+   - Swagger UI (เอกสาร API กดทดลองได้): http://127.0.0.1:8000/docs
    - **บน Windows ให้ใช้ `127.0.0.1` แทน `localhost`** — การต่อผ่านชื่อ localhost จะลอง IPv6 (`::1`) ก่อน
      แล้วค่อยถอยมาใช้ IPv4 ซึ่งวัดได้ว่าเสียเวลาคงที่ประมาณ 2 วินาทีต่อ request (เวลาประมวลผลจริงของระบบ
      อยู่ที่ระดับ 10 มิลลิวินาที) ถ้าวัดผลผ่าน localhost จะสรุปผิดว่าไม่ผ่านเกณฑ์ข้อ 1.4.2
@@ -219,7 +187,7 @@ pip install .                 # เฉพาะที่ระบบต้อง
    ไฟล์ CSV แบบประเมินให้ตั้งชื่อคอลัมน์คำถามเป็น `"<ด้าน>: <ข้อคำถาม>"` เช่น `"ด้านความง่ายต่อการใช้งาน: ใช้งานง่าย"`
 
 5. **Test**: จาก repo root
-   `.venv\Scripts\python.exe -m pytest`  (ผลล่าสุด: ผ่าน 27 ข้อ)
+   `.venv\Scripts\python.exe -m pytest`  (ผลล่าสุด: ผ่าน 48 ข้อ)
    (ใช้ SQLite ชั่วคราว + โมเดลขนาดเล็กที่เทรนตอนรัน test ไม่ต้องมี PostgreSQL หรือไฟล์โมเดลจริง)
 
 ## หมายเหตุ

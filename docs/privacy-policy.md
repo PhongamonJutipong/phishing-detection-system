@@ -1,6 +1,6 @@
 # นโยบายความเป็นส่วนตัว — PhishMail
 
-**ปรับปรุงล่าสุด:** 24 กันยายน 2569 (ฉบับ `2026-09-24`)
+**ปรับปรุงล่าสุด:** 23 พฤศจิกายน 2569 (ฉบับ `2026-11-23`)
 
 PhishMail เป็นส่วนขยาย Chrome ที่ตรวจจับอีเมลฟิชชิงขณะผู้ใช้เปิดอ่านอีเมลใน Gmail
 เอกสารนี้อธิบายว่าส่วนขยายอ่านข้อมูลอะไร ส่งไปที่ใด และเก็บอะไรไว้บ้าง
@@ -60,52 +60,14 @@ PhishMail เป็นส่วนขยาย Chrome ที่ตรวจจ�
 | `STORE_NLP_ARTIFACTS=true` | เก็บคำที่ตัดได้ ค่า TF-IDF และเวกเตอร์คุณลักษณะรายอีเมล เพื่อใช้ปรับปรุงโมเดล **คำเหล่านี้เก็บเป็นข้อความธรรมดา** ผู้ที่อ่านฐานข้อมูลได้จึงประกอบเนื้อหาอีเมลกลับได้ เปิดเฉพาะเมื่อทำวิจัยและได้รับความยินยอมแล้วเท่านั้น |
 
 **ข้อมูลที่ระบบไม่จัดเก็บจากการตรวจอีเมล:** ที่อยู่ผู้ส่ง ที่อยู่ผู้รับ ไฟล์แนบ
-ชื่อบัญชีหรืออีเมลของผู้ใช้ และที่อยู่ IP ผลการตรวจไม่ผูกกับบัญชีผู้ใช้ แม้ผู้ใช้จะเข้าสู่ระบบอยู่ก็ตาม
+ชื่อบัญชีหรืออีเมลของผู้ใช้ และที่อยู่ IP
 
 ที่อยู่ผู้ส่งถูกส่งมาเพื่อใช้วิเคราะห์เท่านั้น **ไม่มีคอลัมน์สำหรับเก็บที่อยู่ผู้ส่งในฐานข้อมูล**
 
 ค่าเริ่มต้นคือบันทึกเฉพาะผลการตรวจโดยไม่เก็บเนื้อหาใด ๆ
 
-### 4.1 บัญชีผู้ใช้บนหน้าเว็บ (ไม่บังคับ)
-
-การตรวจอีเมลใช้ได้โดยไม่ต้องสมัครสมาชิก ผู้ที่เลือกสมัครต้องกดยอมรับนโยบายนี้ก่อน
-ระบบบันทึกฉบับของนโยบายที่ยอมรับและเวลาที่ยอมรับไว้เป็นหลักฐาน
-
-| ข้อมูล | วิธีจัดเก็บ |
-|---|---|
-| อีเมล | **เข้ารหัสด้วย Fernet** ก่อนบันทึก และเก็บ **HMAC-SHA256** ไว้ค้นหาตอนเข้าสู่ระบบ ฐานข้อมูลไม่มีอีเมลเป็นข้อความธรรมดา |
-| รหัสผ่าน | เก็บเฉพาะค่าแฮช **scrypt** ที่มี salt สุ่มต่อบัญชี ไม่มีผู้ใดดูรหัสผ่านจริงได้ |
-| ความยินยอม | ฉบับของนโยบายและเวลาที่ยอมรับ |
-| วันที่สมัคร | วันเวลาที่สร้างบัญชี |
-| การเข้าสู่ระบบ | เก็บเฉพาะค่าแฮช SHA-256 ของ token และวันหมดอายุ (12 ชั่วโมง หรือ 30 วันเมื่อเลือกจดจำ) ถูกลบเมื่อออกจากระบบหรือหมดอายุ |
-| การผูกกับบัญชี Google | วันเวลาที่ยืนยันความเป็นเจ้าของอีเมลกับ Google (เฉพาะผู้ที่ใช้ช่องทางนี้) |
-
-ระบบ**ไม่ขอ**ชื่อ เบอร์โทรศัพท์ หรือข้อมูลอื่นนอกเหนือจากนี้
-
-### 4.2 การเข้าสู่ระบบด้วยบัญชี Google (ไม่บังคับ)
-
-เปิดใช้เฉพาะเมื่อผู้ดูแลระบบตั้งค่า `GOOGLE_CLIENT_ID` ไว้ ถ้าไม่ได้ตั้ง
-หน้าเว็บจะไม่แสดงช่องทางนี้และ**ไม่ติดต่อกับ Google เลย**
-
-เมื่อเปิดใช้และผู้ใช้เลือกช่องทางนี้
-
-- หน้าเข้าสู่ระบบจะโหลดสคริปต์ของ Google จาก `accounts.google.com`
-  Google จึงทราบว่ามีการเปิดหน้านี้ ตามนโยบายความเป็นส่วนตัวของ Google เอง
-- ระบบรับเฉพาะ **ID token** ที่ Google ออกให้ แล้วส่งให้เซิร์ฟเวอร์ตรวจลายเซ็น
-  เซิร์ฟเวอร์ต้องติดต่อ Google เพื่อขอกุญแจสาธารณะมาตรวจ
-- จาก token ระบบใช้เฉพาะ **อีเมลที่ Google ยืนยันแล้ว** เท่านั้น
-  **ไม่เก็บ** ชื่อ รูปโปรไฟล์ หรือรหัสผู้ใช้ของ Google (`sub`)
-  อีเมลถูกจัดเก็บด้วยวิธีเดียวกับข้อ 4.1 คือเข้ารหัสและเก็บ HMAC ไว้ค้นหา
-- ระบบ**ไม่ขอสิทธิ์เข้าถึงกล่องจดหมาย ปฏิทิน หรือข้อมูลอื่นใด**ในบัญชี Google
-  และไม่เก็บ access token หรือ refresh token ไว้เลย
-
-การสร้างบัญชีผ่านช่องทางนี้ยังต้องกดยอมรับนโยบายนี้ก่อนเช่นเดียวกับการสมัครด้วยรหัสผ่าน
-
-ถ้าอีเมลนั้นมีบัญชีที่ใช้รหัสผ่านอยู่แล้ว ระบบจะขอรหัสผ่านเดิมหนึ่งครั้งก่อนผูกบัญชีเข้าด้วยกัน
-เพื่อไม่ให้ผู้ที่สมัครอีเมลของผู้อื่นไว้ก่อนเข้าถึงบัญชีได้
-
-ผู้ที่สร้างบัญชีด้วย Google ลบบัญชีของตัวเองได้เหมือนกัน โดยยืนยันด้วยการเข้าสู่ระบบ
-Google อีกครั้งแทนการกรอกรหัสผ่าน
+**ระบบไม่มีบัญชีผู้ใช้และไม่มีการเข้าสู่ระบบ** จึงไม่เก็บอีเมล รหัสผ่าน หรือข้อมูลระบุตัวตนของผู้ใช้
+ข้อมูลบัญชีที่เคยมีจากฉบับก่อนหน้า (หน้าเว็บและการเข้าสู่ระบบด้วย Google) ถูกลบออกจากฐานข้อมูลทั้งหมดแล้ว
 
 ## 5. ข้อมูลที่เก็บไว้ในเครื่องผู้ใช้
 
@@ -136,9 +98,6 @@ Google อีกครั้งแทนการกรอกรหัสผ่�
 ข้อมูลถูกเก็บในฐานข้อมูลที่ผู้ดูแลระบบควบคุม ผู้ใช้สามารถ
 
 - หยุดการเก็บข้อมูลเพิ่มเติมได้ทันทีโดยกดรีเซ็ตความยินยอมหรือปิดการสแกน
-- ดูข้อมูลทั้งหมดที่ระบบเก็บเกี่ยวกับบัญชีได้ที่หน้า "บัญชีของฉัน" (`/account`)
-- ลบบัญชีได้เองที่หน้าเดียวกัน ข้อมูลบัญชีและการเข้าสู่ระบบทั้งหมดถูกลบทันที ไม่มีการเก็บสำเนา
-  การลบบัญชีถือเป็นการถอนความยินยอม
 - ขอให้ลบข้อมูลที่เกี่ยวข้องได้โดยติดต่อผู้ดูแลระบบตามช่องทางในข้อ 9
 
 ในการติดตั้งเพื่อการศึกษาซึ่งเซิร์ฟเวอร์ทำงานบนเครื่องผู้ใช้เอง
@@ -163,7 +122,7 @@ Google อีกครั้งแทนการกรอกรหัสผ่�
 
 # Privacy Policy — PhishMail
 
-**Last updated:** 24 September 2026 (version `2026-09-24`)
+**Last updated:** 23 November 2026 (version `2026-11-23`)
 
 PhishMail is a Chrome extension that detects phishing emails while the user reads
 mail in Gmail. This document explains what the extension reads, where it sends
@@ -218,56 +177,16 @@ Operators can enable two additional levels of storage, and must inform users bef
 | `STORE_NLP_ARTIFACTS=true` | Stores per-email tokens, TF-IDF values and feature vectors for model improvement. **These words are stored in plaintext**, so anyone with database read access can reconstruct the substance of the email. Enable only for research, with consent |
 
 **Not stored from scans:** sender address, recipient address, attachments, the user's
-account name or email address, and IP addresses. Scan results are never linked to a
-user account, even while the user is logged in.
+account name or email address, and IP addresses.
 
 The sender address is transmitted for analysis only — **the database schema has
 no column for it**.
 
 The default configuration records only detection results and no content.
 
-### 4.1 Optional web accounts
-
-Emails can be checked without an account. Anyone who signs up must first accept
-this policy; the accepted version and time are recorded as proof of consent.
-
-| Data | How it is stored |
-|---|---|
-| Email | **Encrypted with Fernet** before writing, plus an **HMAC-SHA256** used for lookup at login. The database never holds the email in plain text |
-| Password | Only a **scrypt** hash with a random per-account salt. Nobody can read the actual password |
-| Consent | Policy version and time of acceptance |
-| Sign-up date | When the account was created |
-| Logins | Only a SHA-256 hash of the token and its expiry (12 hours, or 30 days with "keep me logged in"). Removed on logout or expiry |
-| Google link | The time the email was verified with Google (only for accounts that use it) |
-
-The system does **not** ask for a name, phone number, or anything else.
-
-### 4.2 Optional sign-in with Google
-
-Available only when an administrator sets `GOOGLE_CLIENT_ID`. Without it the web
-page does not show this option and **never contacts Google at all**.
-
-When it is enabled and the user chooses it:
-
-- The login page loads Google's script from `accounts.google.com`, so Google
-  learns that the page was opened, under Google's own privacy policy.
-- The system accepts only the **ID token** issued by Google and sends it to the
-  server, which contacts Google for the public keys needed to check its signature.
-- From that token the system uses only the **email address Google has verified**.
-  It does **not** store the name, profile picture, or Google user id (`sub`). The
-  email is stored exactly as in 4.1: encrypted, with an HMAC for lookup.
-- The system **requests no access to mail, calendar, or any other data** in the
-  Google account, and stores no access or refresh tokens.
-
-Creating an account this way still requires accepting this policy first, just
-like signing up with a password.
-
-If the email already has a password account, the system asks for that existing
-password once before linking the two, so that someone who registered another
-person's email beforehand cannot gain access.
-
-Accounts created with Google can be deleted by their owner too, confirming with
-another Google sign-in instead of a password.
+**The system has no user accounts and no sign-in**, so it stores no email address,
+password, or other identifier of the user. Account data from earlier versions
+(the web page and sign-in with Google) has been deleted from the database entirely.
 
 ## 5. Data stored locally
 
@@ -291,9 +210,6 @@ automatically.
 
 Users can stop further collection immediately by resetting consent or disabling
 scanning, and may request deletion of related data via the contact below.
-Account holders can see everything stored about their account on the "My account"
-page (`/account`) and delete the account there themselves. Account data and all
-logins are removed immediately with no copies kept; deleting the account withdraws consent.
 
 In the educational deployment, where the server runs on the user's own machine,
 deleting the local database removes all stored data.

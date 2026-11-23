@@ -26,24 +26,12 @@ def test_api_root_returns_ok(client):
     assert "message" in resp.json()
 
 
-def test_web_page_is_served(client):
-    """หน้าเว็บสำหรับกรอกอีเมลถูกเสิร์ฟจาก origin เดียวกับ API"""
-    from app.main import WEB_DIR
-
-    if not (WEB_DIR / "index.html").is_file():
-        pytest.skip("ยังไม่ได้ build หน้าเว็บ — สั่ง 'npm run build' ในโฟลเดอร์ frontend")
-
-    landing = client.get("/")
-    assert landing.status_code == 200
-    assert "text/html" in landing.headers["content-type"]
-    assert "<app-root>" in landing.text          # เป็นหน้า Angular จริง
-
-    # Angular ใช้ routing แบบ path เส้นทางเหล่านี้ไม่มีไฟล์จริงบนดิสก์
-    # เซิร์ฟเวอร์ต้องคืน index.html ให้ ไม่ใช่ 404 มิฉะนั้นการรีเฟรชหน้าจะพัง
-    for route in ["/scan", "/dashboard", "/login"]:
-        resp = client.get(route)
-        assert resp.status_code == 200, f"{route} ต้องไม่เป็น 404"
-        assert "<app-root>" in resp.text
+def test_no_web_pages_or_account_endpoints_are_served(client):
+    """ระบบให้บริการเฉพาะ API สำหรับส่วนขยาย ไม่มีหน้าเว็บและระบบบัญชีผู้ใช้แล้ว"""
+    for path in ["/", "/scan", "/dashboard", "/login", "/api/v1/auth/config", "/api/v1/auth/me"]:
+        assert client.get(path).status_code == 404, f"{path} ต้องไม่มีแล้ว"
+    for path in ["/api/v1/auth/register", "/api/v1/auth/login"]:
+        assert client.post(path, json={}).status_code == 404, f"{path} ต้องไม่มีแล้ว"
 
 
 def test_health_reports_models_and_database(client):
@@ -315,7 +303,7 @@ def test_admin_endpoints_require_token(client):
     assert resp.status_code == 200
     assert "total_scans" in resp.json()
 
-    # หน้าภาพรวมใช้ข้อมูลชุดนี้ ต้องมีระดับความเสี่ยงและรายการล่าสุด แต่ไม่มีเนื้อหาหรือผู้ส่ง
+    # ต้องมีระดับความเสี่ยงและรายการล่าสุด แต่ไม่มีเนื้อหาหรือผู้ส่ง
     client.post("/api/v1/analyze", json=EN_PHISHING)
     stats = client.get("/api/v1/stats", headers={"X-Admin-Token": "test-admin-token"}).json()
     assert sum(stats["risk_levels"].values()) == stats["total_scans"] >= 1
@@ -325,27 +313,3 @@ def test_admin_endpoints_require_token(client):
     assert recent["scan_time"].endswith("+00:00")
     reload = client.post("/api/v1/model/reload", headers={"X-Admin-Token": "test-admin-token"})
     assert reload.status_code == 200
-
-
-def test_hashed_assets_are_cached_long_and_index_is_revalidated():
-    from app.main import _cache_control_for
-
-    for name in ("main-HCUYNKYS.js", "chunk-CpsKW6_-.js", "styles-WAJP5JCC.css"):
-        assert "immutable" in _cache_control_for(name)
-    for name in ("index.html", "favicon.ico", "3rdpartylicenses.txt"):
-        assert _cache_control_for(name) == "no-cache"
-
-
-def test_web_assets_are_gzipped_but_api_is_not(client):
-    from app.main import WEB_DIR
-
-    scripts = sorted(WEB_DIR.glob("main-*.js"))
-    if not scripts:
-        pytest.skip("ยังไม่ได้ build หน้าเว็บ")
-    asset = client.get(f"/{scripts[0].name}", headers={"Accept-Encoding": "gzip"})
-    assert asset.headers.get("content-encoding") == "gzip"
-    assert "immutable" in asset.headers["cache-control"]
-    spa = client.get("/scan", headers={"Accept-Encoding": "gzip"})
-    assert spa.headers["cache-control"] == "no-cache"
-    api = client.post("/api/v1/analyze", json=EN_NORMAL, headers={"Accept-Encoding": "gzip"})
-    assert "content-encoding" not in api.headers
