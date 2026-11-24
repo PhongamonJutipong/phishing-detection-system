@@ -1,6 +1,6 @@
 # นโยบายความเป็นส่วนตัว — PhishMail
 
-**ปรับปรุงล่าสุด:** 23 พฤศจิกายน 2569 (ฉบับ `2026-11-23`)
+**ปรับปรุงล่าสุด:** 24 พฤศจิกายน 2569 (ฉบับ `2026-11-24`)
 
 PhishMail เป็นส่วนขยาย Chrome ที่ตรวจจับอีเมลฟิชชิงขณะผู้ใช้เปิดอ่านอีเมลใน Gmail
 เอกสารนี้อธิบายว่าส่วนขยายอ่านข้อมูลอะไร ส่งไปที่ใด และเก็บอะไรไว้บ้าง
@@ -22,8 +22,12 @@ PhishMail เป็นส่วนขยาย Chrome ที่ตรวจจ�
 | ข้อมูล | ใช้ทำอะไร |
 |---|---|
 | หัวข้ออีเมล | วิเคราะห์ข้อความหาสัญญาณฟิชชิง |
-| ที่อยู่ผู้ส่ง | ประกอบการวิเคราะห์ |
+| ที่อยู่ผู้ส่ง | เทียบโดเมนของผู้ส่งกับโดเมนของลิงก์ในอีเมล |
 | เนื้อหาอีเมล | วิเคราะห์ข้อความหาสัญญาณฟิชชิง |
+| ลิงก์ในเนื้อหา (ข้อความที่แสดงและที่อยู่ปลายทาง) | ตรวจว่าลิงก์พาไปเว็บไซต์ที่ตรงกับที่แสดงไว้หรือไม่ |
+
+นอกจากข้อมูลของอีเมล ส่วนขยายส่ง**ค่าจริง/เท็จหนึ่งค่า**ว่าผู้ส่งอยู่ในรายชื่อผู้ส่งที่ผู้ใช้เชื่อถือหรือไม่
+(ดูข้อ 5) โดย**ไม่ส่งรายชื่อนั้นไปด้วย**
 
 ส่วนขยาย **ไม่อ่าน** รายการอีเมลทั้งกล่อง ไม่อ่านไฟล์แนบ ไม่อ่านรายชื่อผู้ติดต่อ
 ไม่อ่านอีเมลฉบับอื่นที่ไม่ได้เปิด และไม่เข้าถึงบัญชี Google ของผู้ใช้
@@ -59,10 +63,11 @@ PhishMail เป็นส่วนขยาย Chrome ที่ตรวจจ�
 | `STORE_EMAIL_CONTENT=true` | เก็บหัวข้อและเนื้อหาโดย**เข้ารหัสด้วย Fernet (AES-128-CBC + HMAC)** ก่อนบันทึก |
 | `STORE_NLP_ARTIFACTS=true` | เก็บคำที่ตัดได้ ค่า TF-IDF และเวกเตอร์คุณลักษณะรายอีเมล เพื่อใช้ปรับปรุงโมเดล **คำเหล่านี้เก็บเป็นข้อความธรรมดา** ผู้ที่อ่านฐานข้อมูลได้จึงประกอบเนื้อหาอีเมลกลับได้ เปิดเฉพาะเมื่อทำวิจัยและได้รับความยินยอมแล้วเท่านั้น |
 
-**ข้อมูลที่ระบบไม่จัดเก็บจากการตรวจอีเมล:** ที่อยู่ผู้ส่ง ที่อยู่ผู้รับ ไฟล์แนบ
+**ข้อมูลที่ระบบไม่จัดเก็บจากการตรวจอีเมล:** ที่อยู่ผู้ส่ง ที่อยู่ผู้รับ ลิงก์ในอีเมล ไฟล์แนบ
 ชื่อบัญชีหรืออีเมลของผู้ใช้ และที่อยู่ IP
 
-ที่อยู่ผู้ส่งถูกส่งมาเพื่อใช้วิเคราะห์เท่านั้น **ไม่มีคอลัมน์สำหรับเก็บที่อยู่ผู้ส่งในฐานข้อมูล**
+ที่อยู่ผู้ส่งและลิงก์ถูกส่งมาเพื่อใช้วิเคราะห์เท่านั้น **ไม่มีคอลัมน์สำหรับเก็บข้อมูลทั้งสองอย่างในฐานข้อมูล**
+และไม่ถูกเขียนลงบันทึกการทำงาน (log) การตรวจลิงก์ทำบนเซิร์ฟเวอร์ทั้งหมด **ไม่ส่งลิงก์ไปตรวจกับบริการภายนอก**
 
 ค่าเริ่มต้นคือบันทึกเฉพาะผลการตรวจโดยไม่เก็บเนื้อหาใด ๆ
 
@@ -79,6 +84,7 @@ PhishMail เป็นส่วนขยาย Chrome ที่ตรวจจ�
 - สถานะเปิด/ปิดการสแกน
 - ภาษาที่เลือก (ไทย/อังกฤษ)
 - สถานะความยินยอม
+- รายชื่อโดเมนผู้ส่งที่ผู้ใช้กด "เชื่อถือผู้ส่งนี้" ไว้ (ลบได้จากหน้าต่างตั้งค่าของส่วนขยาย)
 
 ## 6. วัตถุประสงค์การใช้ข้อมูล
 
@@ -122,7 +128,7 @@ PhishMail เป็นส่วนขยาย Chrome ที่ตรวจจ�
 
 # Privacy Policy — PhishMail
 
-**Last updated:** 23 November 2026 (version `2026-11-23`)
+**Last updated:** 24 November 2026 (version `2026-11-24`)
 
 PhishMail is a Chrome extension that detects phishing emails while the user reads
 mail in Gmail. This document explains what the extension reads, where it sends
@@ -140,7 +146,11 @@ can be switched off entirely from the same popup.
 ## 2. What the extension reads
 
 Once consent is given, the extension reads **only the currently open email**:
-its subject, sender address, and body text.
+its subject, sender address, body text, and the links in the body (the text shown
+and the address each link actually leads to). Links are checked to see whether they
+lead to the website they claim to; the sender's domain is compared with the links' domains.
+The extension also sends **a single true/false value** saying whether the sender is on the
+user's list of trusted senders (see section 5); **the list itself is never sent**.
 
 It does **not** read the mailbox listing, attachments, contacts, other messages,
 or the user's Google account.
@@ -176,11 +186,12 @@ Operators can enable two additional levels of storage, and must inform users bef
 | `STORE_EMAIL_CONTENT=true` | Stores subject and body, **encrypted with Fernet (AES-128-CBC + HMAC)** before writing |
 | `STORE_NLP_ARTIFACTS=true` | Stores per-email tokens, TF-IDF values and feature vectors for model improvement. **These words are stored in plaintext**, so anyone with database read access can reconstruct the substance of the email. Enable only for research, with consent |
 
-**Not stored from scans:** sender address, recipient address, attachments, the user's
+**Not stored from scans:** sender address, recipient address, links, attachments, the user's
 account name or email address, and IP addresses.
 
-The sender address is transmitted for analysis only — **the database schema has
-no column for it**.
+The sender address and links are transmitted for analysis only — **the database schema has
+no column for either**, and neither is written to the server logs. Links are checked on the
+server itself and are **never sent to any external checking service**.
 
 The default configuration records only detection results and no content.
 
@@ -192,7 +203,8 @@ password, or other identifier of the user. Account data from earlier versions
 
 The extension stores the following in `chrome.storage.local` on the user's
 device. **None of it is ever transmitted:** configured API endpoint, risk
-thresholds, scan on/off state, selected language, and consent status.
+thresholds, scan on/off state, selected language, consent status, and the list of sender
+domains the user marked as trusted (removable from the extension popup).
 
 ## 6. Limited use of data
 

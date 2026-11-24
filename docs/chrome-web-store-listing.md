@@ -88,15 +88,15 @@ and are never transmitted off the device.
 ### `https://mail.google.com/*`
 
 ```
-ส่วนขยายต้องอ่านหัวข้อและเนื้อหาของอีเมลที่ผู้ใช้เปิดอ่านอยู่ใน Gmail
+ส่วนขยายต้องอ่านหัวข้อ เนื้อหา และลิงก์ในเนื้อหาของอีเมลที่ผู้ใช้เปิดอ่านอยู่ใน Gmail
 เพื่อนำไปวิเคราะห์ความเสี่ยง และต้องแสดงป้ายผลการวิเคราะห์ทับบนหน้า Gmail
 จึงจำเป็นต้องขอสิทธิ์เข้าถึงโดเมนนี้ ส่วนขยายจะเริ่มอ่านก็ต่อเมื่อผู้ใช้
 กดอนุญาตในหน้าจอข้อตกลงแล้วเท่านั้น และอ่านเฉพาะอีเมลฉบับที่เปิดอยู่
 ```
 
 ```
-The extension must read the subject and body of the email the user is currently
-viewing in Gmail in order to analyze it, and must render the risk badge on top
+The extension must read the subject, body and in-body links of the email the user
+is currently viewing in Gmail in order to analyze it, and must render the risk badge on top
 of the Gmail page. Reading begins only after the user grants consent on the
 consent screen, and only the currently open message is read.
 ```

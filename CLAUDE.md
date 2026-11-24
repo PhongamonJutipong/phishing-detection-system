@@ -57,7 +57,12 @@ FastAPI + PostgreSQL (`backend/`) และส่วนขยาย Chrome (`ext
 
 ตารางเทียบ 5 อัลกอริทึมตามบทที่ 3.3.3 อยู่ที่ `ml/results/algorithm_comparison_{en,th}.csv`
 
-เทสต์ปัจจุบัน **48 ข้อ** ต้องผ่านทั้งหมดก่อน commit
+เทสต์ปัจจุบัน **pytest 100 ข้อ + ส่วนขยาย 20 ข้อ** (`cd extension_tests && npm test`) ต้องผ่านทั้งหมดก่อน commit
+
+ตัวเลขในตารางข้างบนมาจากโมเดลชุดเต็มบนเครื่องของผู้ใช้ **ก่อน** 2026-11-24 ซึ่งยังไม่มีข้อมูลแยกยาก 48 ฉบับ
+(ข้อ 16) ชุดอังกฤษใหม่ 5 แหล่ง (ข้อ 17) และการตัดซ้ำหลังทำความสะอาด **ยังไม่ได้เทรนโมเดลชุดเต็มใหม่**
+เทรนแล้วต้องวัดใหม่ทั้งหมด: CV, `evaluation/cross_source.py` ทั้งสองภาษา และ `evaluation/hard_case_eval.py`
+**ทดสอบข้ามแหล่งฝั่งอังกฤษต้องรายงานคู่กับ CV เสมอ** ฟิชชิงจริง (Nazario) ที่ไม่เคยเห็นจับได้แค่ 0.51 (ข้อ 17)
 
 ---
 
@@ -96,6 +101,30 @@ FastAPI + PostgreSQL (`backend/`) และส่วนขยาย Chrome (`ext
 เรียกครั้งหนึ่งใช้ 353 ms เคยทำให้ระบบรับได้แค่ 2–3 คำขอต่อวินาที ใช้ `PhishingModel.feature_names`
 ที่เตรียมไว้ตอนโหลดแทน (ผลวัดอยู่ใน [docs/decisions.md](docs/decisions.md) ข้อ 13)
 
+**ตัวตรวจลิงก์ (`link_analyzer.py`) ห้ามลดระดับความเสี่ยง** ยกได้แค่ "ปลอดภัย" เป็น "มีโอกาสเสี่ยง"
+และห้ามแตะ `risk_score`/`is_phishing` ลิงก์ที่ตรงกับโดเมนผู้ส่งไม่ได้แปลว่าปลอดภัย
+เพราะโดเมนหน้าตาคล้ายของจริงทำแบบนั้นได้เสมอ (decisions.md ข้อ 16)
+**ทางเดียวที่ลดระดับได้คือผู้ส่งที่ผู้ใช้เชื่อถือ** และต้องลิงก์ทุกอันอยู่ในโดเมนของผู้ส่งเท่านั้น (ข้อ 18)
+อย่าเพิ่มทางลดระดับอื่น และอย่าให้ส่วนขยายส่งรายชื่อผู้ส่งที่เชื่อถือไปหลังบ้าน (ส่งแค่ true/false)
+
+**`risk_level` กับ `is_phishing` ต่างกันโดยตั้งใจ** `is_phishing`/`classification` คือผลของโมเดลล้วน
+(บันทึกลงฐานข้อมูลและใช้วัดผลตามบทที่ 3) ส่วน `risk_level` คือระดับที่ผู้ใช้เห็นหลังตรวจลิงก์และผู้ส่งที่เชื่อถือ
+ส่วนขยายต้องใช้ `risk_level` จากหลังบ้าน ห้ามเทียบคะแนนกับเกณฑ์ในเครื่องเอง เพราะเกณฑ์ต่างกันตามภาษา
+
+**เกณฑ์ "อันตราย" มาจาก `decision_threshold` ใน model_metadata.json** (`train.py` เลือกให้ อังกฤษตอนนี้ 0.62)
+ข้อมูลเทรนน้อยกว่า 1,000 แถวใช้ 0.5 อย่าเลือกเกณฑ์จากชุดทดสอบหรือชุดแยกยาก
+
+**`train.bat` ห้ามใช้บล็อก `if (...) ( ... )` ที่มี `%PY%` หรือ `%*` ข้างใน** path ของผู้ใช้มีวงเล็บ (`New folder (2)`)
+cmd แทนค่าก่อนแยกบล็อก แล้วล้มด้วย `... was unexpected at this time` ใช้ `goto` แทน (แก้แล้ว 2026-11-24)
+
+**backend รัน 4 โปรเซส `/api/v1/model/reload` รีโหลดแค่โปรเซสที่รับคำขอ** เปลี่ยนโมเดลแล้วให้
+`docker compose restart backend` ส่วนการแก้โค้ดใน `backend/app` ต้อง `docker compose up -d --build` (โค้ดอยู่ใน image)
+และ `tldextract` ต้องสร้างด้วย `suffix_list_urls=()` กับ `cache_dir=None` เสมอ ค่าเริ่มต้นของมันดาวน์โหลดจากอินเทอร์เน็ต
+
+**`preprocess.py`/`train.py` เขียนทับ `ml/data/processed` และ `backend/ml_model` โดยไม่มีตัวเลือกเปลี่ยนที่**
+ถ้าจะทดลองเทรนโดยไม่แตะของเดิม ให้ import สองไฟล์นี้แล้วชี้ `PROCESSED_DIR`, `MODEL_OUT_DIR`,
+`SYNTHETIC_DATASET` ไปโฟลเดอร์ชั่วคราว แล้ววัดผลด้วย `MODEL_DIR=<โฟลเดอร์> python evaluation/hard_case_eval.py`
+
 **ทดสอบ API ด้วยข้อความไทยผ่าน `curl` ใน bash ไม่ได้** shell ทำ encoding เพี้ยน
 จนภาษาไทยถูกตรวจเป็น `en` ให้ยิงผ่าน Python + `json.dumps(...).encode('utf-8')` แทน
 
@@ -109,11 +138,14 @@ common/                 โค้ดที่ ml/ และ backend/ ใช้�
 ml/                     สคริปต์เตรียมข้อมูลและเทรน (ไม่ใช่แพ็กเกจ รันตรง ๆ)
 backend/app/            แพ็กเกจ `app` — FastAPI (API อย่างเดียว ไม่เสิร์ฟหน้าเว็บ)
 extension/              Chrome Extension MV3 — ช่องทางใช้งานเดียวของผู้ใช้
+extension_tests/        เทสต์ส่วนขยาย (node --test + jsdom) แยกไว้ไม่ให้ติดไปกับไฟล์ที่ส่งขึ้น Web Store
+evaluation/             วัดผล: hard_case_eval.py (ผลบวกลวง) cross_source.py (ข้ามแหล่ง) benchmark_latency.py
 ```
 
 ```bash
 pip install -e ".[ml,dev]"          # ติดตั้งครบสำหรับพัฒนา
-python -m pytest                    # 48 ข้อ ต้องผ่านหมด
+python -m pytest                    # 100 ข้อ ต้องผ่านหมด
+cd extension_tests && npm ci && npm test   # 20 ข้อ (ต้องมี Node.js 20+)
 scripts\train.bat                   # เทรนใหม่จากข้อมูลที่ preprocess ไว้แล้ว แสดงความคืบหน้า + เก็บ log
 docker compose up -d --build        # ทั้งระบบ
 ```
@@ -122,8 +154,24 @@ preprocess ใหม่ (เช่นเพิ่มชุดข้อมูล)
 **ไม่งั้น `ml/data/processed` จะถูกเขียนทับด้วยชุดจำลองเล็ก ๆ และข้อมูลอังกฤษ 49,000 ฉบับหายหมด**
 
 ```bat
-scripts\train.bat --extra-dir "C:/Users/Noxivelle/Desktop/project+doc/phishing email data public"
+scripts\train.bat --extra-dir "C:/Users/Noxivelle/Desktop/project+doc/phishing email data public" --extra-file ^
+  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/archive/Enron.csv" ^
+  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/archive/Ling.csv" ^
+  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/archive/SpamAssasin.csv" ^
+  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/archive/Nazario.csv" ^
+  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/archive/Nigerian_Fraud.csv" ^
+  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/phishing-dataset/texts.json" ^
+  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/thai_generated/thai_generated_v1_3000.csv"
 ```
+
+**อีเมลไทยจำลองใช้ไฟล์ 3,000 ฉบับ ไม่ใช่ `thai_generated_v1.csv` (46,647 ฉบับ)** วัดแล้วเกิน 3,000 ผลไม่ดีขึ้น
+และจะท่วมข้อมูลไทยชุดอื่น (decisions.md ข้อ 19) ข้อมูลที่สร้างห้ามใช้เป็นชุดทดสอบ และห้ามรายงานผลที่วัดจากมัน
+ถ้าแก้ `ml/generate_thai_synthetic.py` ต้องวัดใหม่ทั้ง learning curve และการกันไว้ทั้งหัวข้อ ไม่ใช่ดูแค่ CV
+(CV ภายในข้อมูลที่สร้างได้ 1.0000 เสมอ ไม่มีความหมาย)
+
+อย่าชี้ `--extra-dir` ไปที่ `dataset/phishing-dataset/` (มี `webs.json` 454 MB ที่เป็น HTML)
+และไม่ต้องใส่ `archive/CEAS_08.csv` กับ `archive/phishing_email.csv` (ซ้ำกับของเดิม, ไฟล์รวม) ดู decisions.md ข้อ 17
+เครื่องพัฒนาตอนนี้มีแค่โฟลเดอร์ `dataset/` โฟลเดอร์ `project+doc/...` อยู่อีกเครื่อง
 
 ---
 
@@ -144,8 +192,15 @@ registry สาธารณะ (npm / PyPI / Docker Hub) เท่านั้�
 
 1. **ข้อมูลภาษาไทยจริง** — สำคัญที่สุด ตอนนี้มี 2,508 ฉบับแต่เป็นข้อมูลสังเคราะห์ทั้งหมด
    ผู้ใช้จะหามาให้เมื่อขอ
-2. rate limit นับแยกต่อโปรเซส (ตอนนี้ 4 โปรเซส) `/analyze` จึงเป็นได้ถึง 60 x 4 ครั้งต่อนาทีต่อ IP ถ้าต้องการเพดานรวมที่แม่นยำต้องย้ายไป Redis
-3. **ขยายส่วนขยายให้รองรับผู้ให้บริการอีเมลอื่นนอกจาก Gmail** (เริ่ม 2026-09-29 ขอบเขตรอบนี้คือ Outlook Web เจ้าเดียว)
+   **อีเมลจริงที่ถูกต้องแต่ใช้คำเสี่ยง** (ธนาคาร OTP รีเซ็ตรหัสผ่าน) ช่วยลดผลบวกลวงได้มากที่สุด
+   ผลบวกลวงกับชุดแยกยากยังอยู่ที่ 0.42 (อังกฤษ) / 0.25 (ไทย) บนโมเดลชุดจำลอง
+2. **เทรนโมเดลชุดเต็มใหม่** บนเครื่องที่มีทั้งชุดเดิมและชุดใหม่ (คำสั่งอยู่ในหัวข้อโครงสร้างและคำสั่ง)
+   แล้ววัด CV, ทดสอบข้ามแหล่งทั้งสองภาษา และ `hard_case_eval.py` ใหม่ แล้วอัปเดตตารางตัวเลขข้างบน
+   โมเดลที่รันอยู่บนเครื่องพัฒนาตอนนี้เทรนจากชุดใหม่ + CEAS + ชุดของโครงงาน (อังกฤษ 93,294 ฉบับ
+   ไทย 3,330 ฉบับ = เขียนมือ 331 + สร้าง 2,999) **ห้ามนำตัวเลขของโมเดลนี้ไปรายงาน** เพราะไม่มีข้อมูลไทยจริง
+   ไม่มี spam_and_ham และ CV ไทย 0.997 สูงเกินจริง (ชุดทดสอบส่วนใหญ่มาจากตัวสร้าง ดู decisions.md ข้อ 19)
+3. rate limit นับแยกต่อโปรเซส (ตอนนี้ 4 โปรเซส) `/analyze` จึงเป็นได้ถึง 60 x 4 ครั้งต่อนาทีต่อ IP ถ้าต้องการเพดานรวมที่แม่นยำต้องย้ายไป Redis
+4. **ขยายส่วนขยายให้รองรับผู้ให้บริการอีเมลอื่นนอกจาก Gmail** (เริ่ม 2026-09-29 ขอบเขตรอบนี้คือ Outlook Web เจ้าเดียว)
 
    ฝั่ง backend ไม่ต้องแก้ `/api/v1/analyze` รับข้อความล้วนอยู่แล้ว
    **CORS ไม่เกี่ยว** — `email_scanner.js` ส่งผ่าน `chrome.runtime.sendMessage` แล้ว `background.js`
@@ -169,12 +224,10 @@ registry สาธารณะ (npm / PyPI / Docker Hub) เท่านั้�
      (จำนวนจุดที่เคยนับไว้เปลี่ยนไปหลังเอาหน้าเว็บออก ให้ค้นคำว่า Gmail ใหม่ก่อนแก้)
    - `backend/app/schemas.py` คำอธิบาย `email_id` ที่เขียนว่า "(จาก Gmail)"
    - **แก้ `docs/privacy-policy.md` เมื่อไร ต้องบั๊มเลขฉบับและวันที่ทั้งส่วนไทยและอังกฤษ** ตามกฎข้อ 3
-     (ฉบับปัจจุบัน `2026-11-23` บั๊มไปแล้วตอนเอาระบบบัญชีออก) แก้เรื่อง Outlook เมื่อยืนยันว่าใช้ได้จริงแล้วเท่านั้น
+     (ฉบับปัจจุบัน `2026-11-24` บั๊มตอนเพิ่มการส่งลิงก์ไปตรวจ) แก้เรื่อง Outlook เมื่อยืนยันว่าใช้ได้จริงแล้วเท่านั้น
 
-   **เทสต์**: `pytest` ไม่ครอบคลุม `extension/` เลย การที่ 48 ข้อผ่านจึงไม่ได้แปลว่าส่วนขยายไม่พัง
-   ตรวจด้วย `node --check` และฮาร์เนส jsdom ซึ่ง**ต้องติดตั้ง jsdom เอง**จาก npm แล้ว
-   (เดิมติดมากับ `frontend/node_modules` แต่โฟลเดอร์นั้นถูกลบไปพร้อมหน้าเว็บ)
-   ถ้าจะเก็บฮาร์เนสไว้ถาวรต้องตัดสินใจเรื่องที่วางไฟล์กับวิธีรันก่อน ยังไม่ได้ทำ
+   **เทสต์**: ใช้ `extension_tests/` (jsdom) ได้แล้ว แต่ selector ของ Outlook ต้องยืนยันกับหน้าจริงอยู่ดี
+   jsdom จำลองได้แค่ DOM ที่เราเขียนเอง ไม่ได้รู้ว่า Outlook จริงใช้โครงสร้างแบบไหน
 
 ---
 

@@ -29,6 +29,7 @@ phishing-detection-system/
 │   ├── data/mock_email_dataset.xlsx   # ชุดข้อมูลจำลอง (อังกฤษ + ไทย) สำหรับทดสอบ pipeline
 │   ├── preprocess.py            # EDA + ทำความสะอาด + แบ่ง 80/20 แยกภาษา -> data/processed/{en,th}/
 │   ├── evaluate.py              # เปรียบเทียบ 5 อัลกอริทึม x 6 ตัวชี้วัด -> results/
+│   ├── generate_thai_synthetic.py  # สร้างอีเมลไทยจำลอง (ใช้ 3,000 ฉบับ ไม่ใช่อีเมลจริง ดู decisions.md ข้อ 19)
 │   └── train.py                 # TF-IDF + Naive Bayes ต่อภาษา -> backend/ml_model/{en,th}/
 │
 ├── backend/                     # FastAPI + PostgreSQL (คลาสตามแผนภาพคลาส รูปที่ 3.2)
@@ -55,7 +56,11 @@ phishing-detection-system/
 │
 ├── evaluation/                  # บทที่ 3.4
 │   ├── benchmark_latency.py     # ค่าความแม่นยำ (3.1), Individual/Mean Latency (3.2–3.3)
-│   └── survey_analysis.py       # ค่าเฉลี่ย, S.D., ร้อยละ, อันตรภาคชั้น + แปลผลตามตารางที่ 3.15
+│   ├── survey_analysis.py       # ค่าเฉลี่ย, S.D., ร้อยละ, อันตรภาคชั้น + แปลผลตามตารางที่ 3.15
+│   ├── hard_case_eval.py        # ผลบวกลวงกับอีเมลแยกยาก (hard_cases.json: OTP, รีเซ็ตรหัสผ่าน, ธนาคาร)
+│   └── cross_source.py          # ทดสอบข้ามแหล่ง (กันไว้ทีละแหล่ง) -> ml/results/cross_source_<ภาษา>.csv
+│
+├── extension_tests/             # เทสต์ส่วนขยายด้วย jsdom (node --test) แยกจาก extension/ ที่ส่งขึ้น Web Store
 │
 ├── scripts/setup.bat            # ติดตั้งและเริ่มระบบด้วยคำสั่งเดียว (เรียก setup.ps1)
 ├── docs/                        # SETUP.md (ติดตั้ง), decisions.md (เหตุผลเบื้องหลัง), privacy-policy.md
@@ -100,16 +105,21 @@ backend ให้บริการเฉพาะ API ที่ส่วนข�
 2. `EmailScanner` ดึงหัวข้อ/ผู้ส่ง/เนื้อหา -> `Email.getDetails()` เป็นเจสัน -> ส่งไป `POST /api/v1/analyze`
 3. `PhishingAnalyzer` ตัดคำ/ลบคำหยุด (`NLPProcess`) -> คำนวณความน่าจะเป็นด้วยโมเดลของแต่ละภาษาที่พบในอีเมล
    -> เลือกค่าความเสี่ยงสูงสุด (UC-04 ข้อ 9–11)
+   -> ตรวจลิงก์ (`link_analyzer.py`): ข้อความลิงก์ตรงกับปลายทางจริงไหม ลิงก์เป็นเลข IP ไหม
+   ถ้าพบ จะยกระดับ "ปลอดภัย" เป็น "มีโอกาสเสี่ยง" **เพิ่มระดับได้อย่างเดียว ไม่แตะค่าความน่าจะเป็นของโมเดล**
+   -> ผู้ส่งที่ผู้ใช้กด "เชื่อถือผู้ส่งนี้" ไว้ และลิงก์ทุกอันอยู่ในโดเมนของผู้ส่ง จะถูกลดเป็น "ปลอดภัย"
+   (ทางเดียวที่ระบบยอมลดระดับ ดู decisions.md ข้อ 18)
 4. `DatabaseManager` ตรวจว่าเคยพบอีเมลนี้หรือไม่ ถ้าไม่เคย: บันทึกเนื้อหา (เข้ารหัส), คำที่ตัดแล้ว, ค่า TF-IDF,
    feature vector; ทุกครั้ง: บันทึก detection_result
-5. ส่วนขยายแสดงป้าย **ระดับความเสี่ยง AI: xx%** มุมขวาล่าง 3 สี (แดง ≥ 50%, เหลือง ≥ 30%, เขียว) ไฮไลต์คำเสี่ยง
+5. ส่วนขยายแสดงป้าย **ระดับความเสี่ยง AI: xx%** มุมขวาล่าง 3 สี
+   (แดง ≥ เกณฑ์ของภาษานั้นที่ `train.py` เลือกไว้ ค่าเริ่มต้น 50%, เหลือง ≥ 30%, เขียว) ไฮไลต์คำเสี่ยง
    และกด **ดูรายละเอียด** เพื่อเปิดรายงานการวิเคราะห์ (ประเภทของอีเมล, คำเสี่ยง, คำแนะนำ)
 
 ### API
 
 | Method | Path | คำอธิบาย |
 |---|---|---|
-| POST | `/api/v1/analyze` | body: `{subject, sender, body_content, email_id?, time_stamp?}` -> `risk_score, risk_percentage, risk_level, classification, language, highlights, indicators, ...` (503 ถ้าโมเดลยังไม่พร้อม) |
+| POST | `/api/v1/analyze` | body: `{subject, sender, body_content, email_id?, time_stamp?, links?: [{href, text}]}` -> `risk_score, risk_percentage, risk_level, classification, language, highlights, indicators, ...` (503 ถ้าโมเดลยังไม่พร้อม) |
 | GET | `/api/v1/health` | สถานะโมเดลแต่ละภาษา + ฐานข้อมูล |
 | GET | `/api/v1/model-info` | metadata ของโมเดลที่ใช้งานอยู่ |
 | POST | `/api/v1/model/reload` | โหลดโมเดลรุ่นใหม่โดยไม่ต้องรีสตาร์ต (header `X-Admin-Token`) |
@@ -187,7 +197,7 @@ backend ให้บริการเฉพาะ API ที่ส่วนข�
    ไฟล์ CSV แบบประเมินให้ตั้งชื่อคอลัมน์คำถามเป็น `"<ด้าน>: <ข้อคำถาม>"` เช่น `"ด้านความง่ายต่อการใช้งาน: ใช้งานง่าย"`
 
 5. **Test**: จาก repo root
-   `.venv\Scripts\python.exe -m pytest`  (ผลล่าสุด: ผ่าน 48 ข้อ)
+   `.venv\Scripts\python.exe -m pytest`  (ผลล่าสุด: ผ่าน 100 ข้อ) และเทสต์ส่วนขยาย `cd extension_tests && npm ci && npm test` (20 ข้อ)
    (ใช้ SQLite ชั่วคราว + โมเดลขนาดเล็กที่เทรนตอนรัน test ไม่ต้องมี PostgreSQL หรือไฟล์โมเดลจริง)
 
 ## หมายเหตุ
