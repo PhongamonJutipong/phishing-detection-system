@@ -11,6 +11,7 @@ Output: ml/data/processed/{en,th}/train.csv, test.csv
 รัน: python preprocess.py [--include-mock]
 """
 import argparse
+import json
 import re
 from collections import Counter
 from pathlib import Path
@@ -101,8 +102,15 @@ def _normalize_columns(df: pd.DataFrame) -> pd.DataFrame | None:
 
 
 def _read_file(path: Path) -> list[pd.DataFrame]:
-    if path.suffix.lower() == ".csv":
+    suffix = path.suffix.lower()
+    if suffix == ".csv":
         frames = [pd.read_csv(path)]
+    elif suffix == ".json":
+        # รายการของ {text, label} เช่น texts.json ของชุด ealvaradob/phishing-dataset
+        records = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(records, list):
+            raise ValueError(f"{path.name}: ไฟล์ JSON ต้องเป็นรายการของ {{text, label}}")
+        frames = [pd.DataFrame(records)]
     else:
         frames = list(pd.read_excel(path, sheet_name=None).values())
     result = []
@@ -110,16 +118,34 @@ def _read_file(path: Path) -> list[pd.DataFrame]:
         normalized = _normalize_columns(frame)
         if normalized is not None:
             result.append(normalized)
+    if result:
+        print(f"อ่าน {path.name}: {sum(len(f) for f in result):,} แถว")
+    else:
+        # เดิมข้ามไปเงียบ ๆ ทำให้ไม่รู้ว่าไฟล์ไม่ได้ถูกใช้ เช่น phishing_email.csv ที่ใช้คอลัมน์ text_combined
+        print(f"[ข้าม] {path.name}: ไม่พบคอลัมน์ข้อความ {_TEXT_COLUMN_CANDIDATES} "
+              f"หรือป้ายกำกับ {_LABEL_COLUMN_CANDIDATES} (คอลัมน์ที่มี: {list(frames[0].columns) if frames else []})")
     return result
 
 
-def load_raw_datasets(include_mock: bool = False, extra_dirs: list[Path] | None = None) -> pd.DataFrame:
+def load_raw_datasets(
+    include_mock: bool = False,
+    extra_dirs: list[Path] | None = None,
+    extra_files: list[Path] | None = None,
+) -> pd.DataFrame:
     files = sorted(list(RAW_DIR.glob("*.csv")) + list(RAW_DIR.glob("*.xlsx")))
     # อ่านชุดข้อมูลจากโฟลเดอร์ภายนอกได้โดยไม่ต้องคัดลอกไฟล์ขนาดใหญ่เข้ามาในโปรเจค
     for d in (extra_dirs or []):
         if not d.is_dir():
             raise FileNotFoundError(f"ไม่พบโฟลเดอร์ {d}")
         files += sorted(list(d.glob("*.csv")) + list(d.glob("*.xlsx")))
+    # ระบุทีละไฟล์ได้ด้วย ใช้กับไฟล์ .json และกับโฟลเดอร์ที่มีไฟล์ที่ไม่ใช่อีเมลปนอยู่
+    # (เช่น urls.json / webs.json ที่อยู่โฟลเดอร์เดียวกับ texts.json) ซึ่ง --extra-dir จะดึงมาทั้งหมด
+    for f in (extra_files or []):
+        if not f.is_file():
+            raise FileNotFoundError(f"ไม่พบไฟล์ {f}")
+        if f.suffix.lower() not in (".csv", ".xlsx", ".json"):
+            raise ValueError(f"{f.name}: รองรับเฉพาะ .csv .xlsx .json")
+        files.append(f)
     if include_mock:
         # SYNTHETIC_DATASET เขียนขึ้นเองเพื่อเพิ่มความหลากหลายของคำศัพท์ให้คลังคำกว้างขึ้น
         # ครอบคลุมหัวข้อที่ชุดจำลองเดิมไม่มี เช่น พัสดุ ภาษี ค่าไฟ เงินกู้ การลงทุน
@@ -164,6 +190,27 @@ def load_raw_datasets(include_mock: bool = False, extra_dirs: list[Path] | None 
     return df
 
 
+def drop_cleaned_duplicates(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    ตัดฉบับที่ซ้ำกันหลังทำความสะอาดข้อความ ไม่ใช่แค่ข้อความดิบที่ตรงกันทุกตัวอักษร
+
+    อีเมลที่ต่างกันแค่ลิงก์ อีเมลผู้รับ หรือช่องว่าง จะกลายเป็นข้อความเดียวกันหลัง clean_text()
+    ถ้าไม่ตัด ฉบับหนึ่งอาจไปอยู่ชุดเทรน อีกฉบับไปอยู่ชุดทดสอบ ข้อสอบจึงเป็นข้อที่โมเดลเคยเห็นแล้ว
+    (ชุดอังกฤษ 102,524 ฉบับ มีแบบนี้ 9,226 ฉบับ แต่ทำให้ CV สูงขึ้นเพียง 0.001 — decisions.md ข้อ 17)
+
+    ถ้าฉบับที่ซ้ำกันมีป้ายกำกับขัดกัน ตัดทิ้งทั้งกลุ่ม เพราะไม่รู้ว่าป้ายไหนถูก
+    """
+    labels_per_text = df.groupby("clean_text")["label"].nunique()
+    conflicting = labels_per_text[labels_per_text > 1].index
+    before = len(df)
+    df = df[~df["clean_text"].isin(conflicting)].drop_duplicates(subset=["clean_text"])
+    removed = before - len(df)
+    if removed:
+        print(f"ตัดฉบับที่ซ้ำกันหลังทำความสะอาด {removed:,} ฉบับ "
+              f"(ในนี้ป้ายกำกับขัดกัน {len(conflicting):,} ข้อความ ตัดทิ้งทั้งกลุ่ม)")
+    return df
+
+
 def explore(df: pd.DataFrame) -> None:
     """การวิเคราะห์เชิงสำรวจ: สัดส่วนป้ายกำกับ, การกระจายจำนวนคำ, คำที่พบบ่อยในอีเมลฟิชชิง"""
     for lang, group in df.groupby("language"):
@@ -183,11 +230,18 @@ def main():
     parser.add_argument("--include-mock", action="store_true", help="รวม ml/data/mock_email_dataset.xlsx ด้วย")
     parser.add_argument("--extra-dir", nargs="+", default=[],
                         help="โฟลเดอร์เพิ่มเติมที่มีไฟล์ .csv/.xlsx (คอลัมน์ text,label)")
+    parser.add_argument("--extra-file", nargs="+", default=[],
+                        help="ไฟล์เพิ่มเติมทีละไฟล์ .csv/.xlsx/.json (คอลัมน์ text หรือ body กับ label)")
     args = parser.parse_args()
 
-    df = load_raw_datasets(include_mock=args.include_mock, extra_dirs=[Path(d) for d in args.extra_dir])
+    df = load_raw_datasets(
+        include_mock=args.include_mock,
+        extra_dirs=[Path(d) for d in args.extra_dir],
+        extra_files=[Path(f) for f in args.extra_file],
+    )
     df["clean_text"] = df["text"].apply(clean_text)
     df = df[df["clean_text"].str.len() > 0]
+    df = drop_cleaned_duplicates(df)
     explore(df)
 
     for lang, group in df.groupby("language"):

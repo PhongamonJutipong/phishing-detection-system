@@ -15,8 +15,8 @@ import joblib
 import pandas as pd
 import sklearn
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
-from sklearn.model_selection import StratifiedKFold, cross_validate
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, fbeta_score, precision_score, recall_score
+from sklearn.model_selection import StratifiedKFold, cross_val_predict, cross_validate
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import Pipeline
 
@@ -96,6 +96,39 @@ def cross_validate_metrics(texts, labels) -> dict:
     }
 
 
+# ===== จุดตัดสิน "อันตราย" แยกตามภาษา (decisions.md ข้อ 18) =====
+# เลือกจากความน่าจะเป็นแบบ out-of-fold ของชุดเทรน ไม่แตะชุดทดสอบ (ไม่งั้นค่าที่รายงานจะดีเกินจริง)
+# เกณฑ์คือ F-beta ที่ beta = 0.5 ให้น้ำหนัก precision เป็นสองเท่าของ recall เพราะผลบวกลวง
+# (อีเมลธนาคารจริงถูกเตือนว่าอันตราย) ทำให้ผู้ใช้เลิกเชื่อการแจ้งเตือน
+THRESHOLD_BETA = 0.5
+THRESHOLD_GRID = tuple(round(0.30 + 0.01 * i, 2) for i in range(66))  # 0.30 ถึง 0.95
+DEFAULT_THRESHOLD = 0.5
+# ข้อมูลน้อยกว่านี้ใช้ค่าเริ่มต้น จุดตัดที่เลือกจากข้อมูลไม่กี่ร้อยแถวเป็นแค่สัญญาณรบกวน
+# เคยเลือกได้ 0.79 จากชุดจำลองภาษาไทย 264 แถว แล้ว recall กับชุดแยกยากตกจาก 8/8 เป็น 5/8
+# ใช้ 1,000 แถวเหมือน MIN_DOCS_FOR_MIN_DF
+MIN_ROWS_FOR_THRESHOLD = 1000
+
+
+def choose_threshold(texts, labels) -> float:
+    if len(texts) < MIN_ROWS_FOR_THRESHOLD:
+        return DEFAULT_THRESHOLD
+    n_per_class = labels.value_counts().min()
+    folds = min(CV_FOLDS, int(n_per_class))
+    if folds < 2:
+        return DEFAULT_THRESHOLD
+    pipeline = Pipeline([("tfidf", build_vectorizer(len(texts))), ("nb", MultinomialNB(alpha=NB_ALPHA))])
+    proba = cross_val_predict(
+        pipeline, texts, labels,
+        cv=StratifiedKFold(n_splits=folds, shuffle=True, random_state=RANDOM_STATE),
+        method="predict_proba",
+    )[:, 1]  # คลาสเรียง [0, 1] คอลัมน์ 1 คือฟิชชิง
+    # คะแนนเท่ากันให้เลือกค่าที่ใกล้ 0.5 ที่สุด จะได้ไม่ขยับออกจากค่าเดิมโดยไม่จำเป็น
+    return max(
+        THRESHOLD_GRID,
+        key=lambda t: (round(fbeta_score(labels, proba >= t, beta=THRESHOLD_BETA, zero_division=0), 6), -abs(t - 0.5)),
+    )
+
+
 def train_language(lang: str) -> dict | None:
     data_dir = PROCESSED_DIR / lang
     if not (data_dir / "train.csv").exists():
@@ -150,6 +183,16 @@ def train_language(lang: str) -> dict | None:
     )
     if cv:
         metrics.update(cv)
+
+    step(f"เลือกจุดตัดสินจาก out-of-fold ของชุดเทรน ({CV_FOLDS} fold)")
+    threshold = choose_threshold(X_train_text, y_train)
+    y_pred_t = (model.predict_proba(X_test)[:, list(model.classes_).index(1)] >= threshold).astype(int)
+    metrics.update({
+        "decision_threshold": threshold,
+        "threshold_accuracy": accuracy_score(y_test, y_pred_t),
+        "threshold_precision": precision_score(y_test, y_pred_t, zero_division=0),
+        "threshold_recall": recall_score(y_test, y_pred_t, zero_division=0),
+    })
     step("เสร็จ")
 
     print(f"\n=== [{lang}] Naive Bayes + TF-IDF ===")
@@ -181,6 +224,12 @@ def train_language(lang: str) -> dict | None:
         "vectorizer_ngram_range": list(VECTORIZER_NGRAM_RANGE),
         "metrics": metrics,
         "confusion_matrix": cm,
+        # backend ใช้ค่านี้เป็นเกณฑ์ "อันตราย" ของภาษานี้ (ดู PhishingAnalyzer และ PER_LANGUAGE_THRESHOLD)
+        "decision_threshold": threshold,
+        "threshold_selection": (
+            f"out-of-fold F{THRESHOLD_BETA} on the training split" if len(train_df) >= MIN_ROWS_FOR_THRESHOLD
+            else f"default {DEFAULT_THRESHOLD} (fewer than {MIN_ROWS_FOR_THRESHOLD} training rows)"
+        ),
     }
     (out_dir / "model_metadata.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"บันทึกโมเดลไว้ที่: {out_dir}")
