@@ -19,6 +19,9 @@ dependencies = [
   "pydantic-settings==2.3.1",
   "cryptography==42.0.8",
   "python-dotenv==1.0.1",
+  # หาโดเมนที่จดทะเบียนตาม Public Suffix List สำหรับตรวจลิงก์ (app/services/link_analyzer.py)
+  # ตั้งให้ใช้รายการที่ติดมากับแพ็กเกจเท่านั้น ไม่ดาวน์โหลดจากอินเทอร์เน็ต
+  "tldextract==5.1.2",
   # ใช้ร่วมกับ ml/ — เวอร์ชันต้องตรงกัน ไม่งั้นโหลดไฟล์โมเดลที่เทรนไว้ไม่ได้
   "scikit-learn==1.5.0",
   "joblib==1.4.2",

@@ -7,6 +7,13 @@
  * หมายเหตุ: หน้าอีเมลเป็น SPA ที่เปลี่ยน DOM บ่อยและ class name เปลี่ยนไปตามเวอร์ชัน
  * ควรตรวจสอบ selector ในตารางเป็นระยะเมื่อผู้ให้บริการอัปเดต UI
  */
+
+// เพดานเดียวกับ MAX_LINKS / MAX_LINK_HREF / MAX_LINK_TEXT ใน backend/app/schemas.py
+// ถ้าส่งเกิน หลังบ้านจะตอบ 422 แล้วการวิเคราะห์ทั้งฉบับล้มเหลว จึงต้องตัดก่อนส่งเสมอ
+const MAX_LINKS = 200;
+const MAX_LINK_HREF = 2048;
+const MAX_LINK_TEXT = 500;
+
 class EmailScanner {
   constructor(ui, provider) {
     this.ui = ui;
@@ -82,7 +89,29 @@ class EmailScanner {
       sender: senderEl ? provider.senderAddress(senderEl) : null,
       bodyContent: bodyEl.innerText.trim(),
       timeStamp: new Date(),
+      links: this.collectLinks(bodyEl),
     });
+  }
+
+  /**
+   * ลิงก์เว็บในเนื้อหาอีเมล: ข้อความที่ผู้ใช้เห็น คู่กับ URL ที่ลิงก์พาไปจริง
+   * innerText ของเนื้อหามีแค่ข้อความ ปลายทางจริงของลิงก์ (href) หายไป หลังบ้านจึงตรวจไม่ได้
+   * ว่าลิงก์ที่เขียนว่า examplebank.com พาไปที่อื่นหรือไม่ ถ้าไม่ส่งส่วนนี้ไปด้วย
+   */
+  collectLinks(bodyEl) {
+    const links = [];
+    const seen = new Set();
+    for (const anchor of bodyEl.querySelectorAll("a[href]")) {
+      const href = anchor.href; // เบราว์เซอร์แปลงเป็น URL เต็มให้แล้ว
+      if (!/^https?:/i.test(href) || href.length > MAX_LINK_HREF) continue;
+      const text = (anchor.innerText || anchor.textContent || "").trim().slice(0, MAX_LINK_TEXT);
+      const key = `${href}\n${text}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      links.push({ href, text });
+      if (links.length >= MAX_LINKS) break;
+    }
+    return links;
   }
 
   /** sendToBackend(email): ส่งข้อมูลเจสันไปยังหลังบ้าน (ผ่าน service worker) */
@@ -97,6 +126,7 @@ class EmailScanner {
 
     let response;
     try {
+      email.trustedSender = await TrustedSenders.isTrusted(email.sender);
       response = await chrome.runtime.sendMessage({ type: "ANALYZE_EMAIL", payload: email.getDetails() });
     } catch (err) {
       Logger.logError("ส่งข้อมูลไปยัง service worker ไม่สำเร็จ", err);

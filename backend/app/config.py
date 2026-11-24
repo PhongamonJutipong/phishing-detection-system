@@ -26,7 +26,11 @@ class Settings(BaseSettings):
     model_dir: str = str(Path(__file__).parent.parent / "ml_model")
 
     # MIN_RISK_THRESHOLD: ความน่าจะเป็น >= ค่านี้ ถือว่าเป็นฟิชชิง (ระดับสีแดง "อันตราย")
+    # ใช้เมื่อปิด per_language_threshold หรือเมื่อโมเดลไม่มี decision_threshold ใน model_metadata.json
     min_risk_threshold: float = 0.5
+    # ใช้เกณฑ์ "อันตราย" ที่ train.py เลือกให้แต่ละภาษา (decisions.md ข้อ 18) แทน min_risk_threshold
+    # ตั้ง false เพื่อกลับไปใช้ 0.5 เท่ากันทุกภาษาตามบทที่ 3
+    per_language_threshold: bool = True
     # ความน่าจะเป็น >= ค่านี้ (แต่ต่ำกว่า min_risk_threshold) = ระดับสีเหลือง "มีโอกาสเสี่ยง"
     suspicious_threshold: float = 0.3
     # ภาษาใดมีสัดส่วนตัวอักษรอย่างน้อยเท่านี้ จึงจะส่งให้โมเดลภาษานั้นวิเคราะห์

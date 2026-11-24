@@ -129,6 +129,21 @@ mark.pd-highlight.pd-reason-credential_request { background: #f6aea9; }
   cursor: pointer;
 }
 .pd-close-btn:hover { background: #111; }
+.pd-trust { margin: 0 0 12px; }
+.pd-trust-btn {
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #333;
+  border-radius: 8px;
+  background: #fff;
+  color: #333;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pd-trust-btn:hover { background: #f1f3f4; }
+.pd-trust-btn:disabled { opacity: 0.6; cursor: default; }
+.pd-trust-hint { margin: 6px 0 0; color: #5f6368; font-size: 11px; }
 
 /* ===== หน้าต่างนโยบายความเป็นส่วนตัว (รูปที่ 3.15-3.16) ===== */
 /* ===== หน้าข้อตกลงความเป็นส่วนตัว — ชุดสีเดียวกับหน้าเว็บ PhishMail ===== */

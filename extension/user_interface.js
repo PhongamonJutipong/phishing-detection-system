@@ -47,21 +47,30 @@ class UserInterface {
     this.riskLevel = result.risk_level;
     this.highlightedTerms = result.highlights || [];
 
-    const suspiciousThreshold = await Config.getConfig("SUSPICIOUS_THRESHOLD");
+    // ใช้ระดับที่หลังบ้านตัดสินแล้ว ไม่เทียบคะแนนกับเกณฑ์ในเครื่องเอง เพราะเกณฑ์ต่างกันตามภาษา
+    // และระดับอาจถูกปรับจากการตรวจลิงก์หรือผู้ส่งที่เชื่อถือ (decisions.md ข้อ 16 และ 18)
     this.clearHighlights();
-    if (bodyEl && this.riskScore >= suspiciousThreshold) {
+    if (bodyEl && this.riskLevel !== "safe") {
       this.highlight(bodyEl, this.highlightedTerms);
     }
     this.renderRiskSummary();
+  }
+
+  /** ผลนี้มาจากอีเมลของผู้ส่งที่ผู้ใช้เชื่อถืออยู่หรือไม่ (หลังบ้านใส่ตัวบ่งชี้มาให้ทั้งกรณีลดและไม่ลดระดับ) */
+  isTrustedResult(result = this.result) {
+    return (result?.indicators || []).some((i) => i.category === "trusted_sender" || i.category === "trusted_sender_not_applied");
   }
 
   /** renderRiskSummary(): เปลี่ยน riskScore/riskLevel เป็นป้ายเปอร์เซ็นต์ความเสี่ยงตามสี */
   renderRiskSummary() {
     const level = this.riskLevel || "safe";
     const badge = this.ensureBadge(`pd-badge pd-level-${level}`);
+    const score = Number(this.result.risk_percentage).toFixed(2);
+    // ลดระดับเพราะผู้ส่งที่เชื่อถือ: บอกตรง ๆ ไม่งั้นป้ายสีเขียวคู่กับคะแนน 90% จะดูขัดกันเอง
+    const loweredByTrust = (this.result.indicators || []).some((i) => i.category === "trusted_sender");
     badge.append(
       el("span", "pd-badge-icon", LEVEL_ICON[level]),
-      el("span", "pd-badge-score", this.t("badgeRisk", { score: Number(this.result.risk_percentage).toFixed(2) })),
+      el("span", "pd-badge-score", this.t(loweredByTrust ? "badgeTrusted" : "badgeRisk", { score })),
       el("span", "pd-badge-link", `${this.t("badgeDetails")} ⓘ`)
     );
     badge.title = this.t(this.levelKey(level));
@@ -141,6 +150,7 @@ class UserInterface {
     const recommendKey = { dangerous: "recommendDangerous", suspicious: "recommendSuspicious", safe: "recommendSafe" }[level];
     body.append(el("p", "pd-recommend", this.t(recommendKey)));
     body.append(el("p", "pd-caution", this.t("reportCaution")));
+    if (r.sender_domain) body.append(this.renderTrustControl(r.sender_domain));
 
     const closeBtn = el("button", "pd-close-btn", this.t("reportClose"));
     closeBtn.type = "button";
@@ -154,6 +164,27 @@ class UserInterface {
     this._escHandler = (e) => e.key === "Escape" && this.closeDetailedAnalysis();
     document.addEventListener("keydown", this._escHandler);
     closeBtn.focus();
+  }
+
+  /**
+   * ปุ่ม "เชื่อถือผู้ส่งนี้" / "เลิกเชื่อถือ" — วิธีแก้ผลบวกลวงที่ผู้ใช้ทำได้เอง (decisions.md ข้อ 18)
+   * กดแล้ววิเคราะห์ฉบับนี้ใหม่ทันที จะได้เห็นผลของการตั้งค่าเลย
+   */
+  renderTrustControl(domain) {
+    const trusted = this.isTrustedResult();
+    const box = el("div", "pd-trust");
+    const button = el("button", "pd-trust-btn", this.t(trusted ? "untrustSender" : "trustSender", { domain }));
+    button.type = "button";
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      if (trusted) await TrustedSenders.remove(domain);
+      else await TrustedSenders.add(domain);
+      this.closeDetailedAnalysis();
+      if (this.onRetry) this.onRetry();
+    });
+    box.append(button);
+    if (!trusted) box.append(el("p", "pd-trust-hint", this.t("trustHint", { domain })));
+    return box;
   }
 
   closeDetailedAnalysis() {

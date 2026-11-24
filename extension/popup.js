@@ -17,6 +17,9 @@ const POPUP_TEXT = {
     privacyRejected: "ความเป็นส่วนตัว: ปฏิเสธ",
     privacyPending: "ความเป็นส่วนตัว: ยังไม่ได้เลือก",
     privacyReset: "ถามใหม่อีกครั้ง",
+    trustedSenders: "ผู้ส่งที่เชื่อถือ",
+    trustedEmpty: "ยังไม่มี กด \"เชื่อถือผู้ส่งนี้\" ในหน้าต่างรายละเอียดของอีเมลเพื่อเพิ่ม",
+    trustedRemove: "ลบ",
   },
   en: {
     title: "PhishMail",
@@ -36,6 +39,9 @@ const POPUP_TEXT = {
     privacyRejected: "Privacy: rejected",
     privacyPending: "Privacy: not decided",
     privacyReset: "Ask again",
+    trustedSenders: "Trusted senders",
+    trustedEmpty: "None yet. Use \"Trust this sender\" in an email's details window to add one.",
+    trustedRemove: "Remove",
   },
 };
 
@@ -72,6 +78,28 @@ function renderPrivacy(consent) {
   $("privacy-status").textContent = t(key);
 }
 
+async function renderTrusted() {
+  const list = $("trusted-list");
+  list.replaceChildren();
+  const domains = await TrustedSenders.list();
+  $("trusted-empty").hidden = domains.length > 0;
+  for (const domain of domains) {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = domain;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "pd-link";
+    remove.textContent = t("trustedRemove");
+    remove.addEventListener("click", async () => {
+      await TrustedSenders.remove(domain);
+      renderTrusted();
+    });
+    item.append(name, remove);
+    list.append(item);
+  }
+}
+
 function renderLastResult(last) {
   if (!last) return;
   $("last-result").hidden = false;
@@ -91,6 +119,7 @@ async function load() {
   renderPrivacy(settings.PRIVACY_CONSENT);
   const { LAST_RESULT } = await chrome.storage.local.get("LAST_RESULT");
   renderLastResult(LAST_RESULT);
+  renderTrusted();
   checkHealth(settings.API_ENDPOINT);
 }
 
@@ -111,6 +140,7 @@ $("save-btn").addEventListener("click", async () => {
   });
   lang = await Config.resolveLanguage();
   applyTexts();
+  renderTrusted();
   renderPrivacy(await Config.getConfig("PRIVACY_CONSENT"));
   $("save-status").textContent = t("saved");
   $("save-status").className = "";

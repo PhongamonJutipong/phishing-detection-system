@@ -1,0 +1,14 @@
+{
+  "name": "phishmail-extension-tests",
+  "private": true,
+  "description": "เทสต์ของส่วนขยาย Chrome (extension/) ด้วย jsdom แยกโฟลเดอร์ไว้เพื่อไม่ให้ติดไปกับไฟล์ที่ส่งขึ้น Chrome Web Store",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}

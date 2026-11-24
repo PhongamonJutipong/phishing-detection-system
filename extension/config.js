@@ -16,6 +16,7 @@ class Config {
     SCAN_ENABLED: true,
     UI_LANGUAGE: null,           // "th" | "en" | null (ตามภาษาของเบราว์เซอร์)
     PRIVACY_CONSENT: null,       // "accepted" | "rejected" | null (ยังไม่ได้เลือก)
+    TRUSTED_SENDERS: [],         // โดเมนผู้ส่งที่ผู้ใช้เชื่อถือ เก็บในเครื่องเท่านั้น (ดู TrustedSenders)
   });
 
   /** getConfig(key): ดึงค่าการตั้งค่าตามคีย์ (ค่าที่ผู้ใช้บันทึกไว้ก่อน ไม่มีจึงใช้ค่าเริ่มต้น) */
@@ -43,3 +44,46 @@ class Config {
     return (navigator.language || "").toLowerCase().startsWith("th") ? "th" : "en";
   }
 }
+
+/**
+ * ผู้ส่งที่ผู้ใช้เชื่อถือ (decisions.md ข้อ 18)
+ *
+ * เก็บเป็น "โดเมนที่จดทะเบียน" ตามที่หลังบ้านส่งกลับมาใน sender_domain (เช่น examplebank.com)
+ * ส่วนขยายหาโดเมนที่จดทะเบียนเองไม่ได้เพราะไม่มี Public Suffix List จึงไม่สร้างค่านี้เอง
+ * แต่เทียบได้ถูกต้องด้วยการดูว่าโดเมนของผู้ส่งเท่ากับหรือลงท้ายด้วย ".<โดเมนที่เชื่อถือ>"
+ *
+ * รายชื่ออยู่ใน chrome.storage.local เท่านั้น หลังบ้านได้รู้แค่ว่าฉบับนี้ "เชื่อถือหรือไม่"
+ * และหลังบ้านจะลดระดับให้ก็ต่อเมื่อลิงก์ทุกอันอยู่ในโดเมนของผู้ส่งเท่านั้น
+ */
+const TrustedSenders = {
+  domainOf(address) {
+    const match = /@([^\s@>]+)/.exec(address || "");
+    return match ? match[1].toLowerCase().replace(/\.$/, "") : null;
+  },
+
+  matches(address, trusted) {
+    const domain = TrustedSenders.domainOf(address);
+    return !!domain && (trusted || []).some((d) => domain === d || domain.endsWith(`.${d}`));
+  },
+
+  async list() {
+    const value = await Config.getConfig("TRUSTED_SENDERS");
+    return Array.isArray(value) ? value : [];
+  },
+
+  async isTrusted(address) {
+    return TrustedSenders.matches(address, await TrustedSenders.list());
+  },
+
+  async add(domain) {
+    const clean = String(domain || "").trim().toLowerCase();
+    if (!clean) return;
+    const current = await TrustedSenders.list();
+    if (!current.includes(clean)) await Config.setConfig("TRUSTED_SENDERS", [...current, clean].sort());
+  },
+
+  async remove(domain) {
+    const current = await TrustedSenders.list();
+    await Config.setConfig("TRUSTED_SENDERS", current.filter((d) => d !== domain));
+  },
+};

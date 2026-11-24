@@ -125,3 +125,10 @@ button#save-btn:hover { background: #1765cc; }
   font-size: 11px;
   cursor: pointer;
 }
+
+/* ผู้ส่งที่เชื่อถือ (decisions.md ข้อ 18) */
+.pd-trusted-label { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.pd-trusted-list { list-style: none; margin: 0; padding: 0; }
+.pd-trusted-list li { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; font-size: 12px; }
+.pd-trusted-empty { margin: 0; font-size: 11px; color: #5f6368; }
+[hidden] { display: none !important; }

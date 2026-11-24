@@ -1,5 +1,6 @@
 # การบูรณาการอย่างต่อเนื่อง (CI) และการส่งมอบอย่างต่อเนื่อง (CD) — บทที่ 3.1.5
 #  - test: รัน pytest ทุกครั้งที่ push / เปิด pull request
+#  - extension: เทสต์ส่วนขยาย Chrome ด้วย jsdom (pytest ไม่ครอบคลุม extension/)
 #  - docker: build image ของ backend เพื่อยืนยันว่า deploy ได้จริง
 #  - retrain: สั่งเทรนโมเดลใหม่ด้วยมือ (workflow_dispatch) เมื่อมี dataset ใหม่ แล้วเก็บไฟล์โมเดลเป็น artifact
 name: CI
@@ -26,6 +27,21 @@ jobs:
           cache: pip
       - run: pip install -e ".[ml,dev]"
       - run: pytest -q
+
+  extension:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension_tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: extension_tests/package-lock.json
+      - run: npm ci
+      - run: npm test
 
   docker:
     runs-on: ubuntu-latest
