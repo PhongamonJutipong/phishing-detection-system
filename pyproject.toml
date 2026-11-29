@@ -67,6 +67,8 @@ packages = [
 # คลังคำและคำหยุดภาษาไทยต้องติดไปกับแพ็กเกจด้วย ไม่ใช่แค่ไฟล์ .py
 [tool.setuptools.package-data]
 common = ["resources/*.txt"]
+# รายชื่อองค์กรที่รู้จักของกฎผู้ส่งและลิงก์สอดคล้อง (decisions.md ข้อ 28) ไม่งั้น image ของ Docker จะไม่มีไฟล์นี้
+app = ["data/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["common/tests", "backend/tests", "ml/tests"]

@@ -22,6 +22,15 @@
 | `mock_email_dataset.xlsx` | อยู่ใน git (`ml/data/`) | 231 | ใช้ | `c82c19a4e159ce6c0b6078c7c9eaabd27cb2dc9668a23ac85170e30256687ad1` |
 | `synthetic_email_dataset.csv` | อยู่ใน git (`ml/data/`) | 322 | ใช้ | `c9a6722ffaed347eb7465e0230d3fd1575e8929370b88f72886a93e5a7fbb54e` |
 
+## รายชื่อที่ใช้ในกฎ (ไม่ใช่ข้อมูลเทรน)
+
+| ไฟล์ | ที่มา | ใช้ทำอะไร | SHA-256 |
+|---|---|---|---|
+| `tranco_PY4VJ-1m.csv/top-1m.csv` | Tranco list `PY4VJ` (https://tranco-list.eu/list/PY4VJ) 1,000,000 อันดับ ผู้ใช้โหลดมาไว้ที่ `dataSoruce/` | 10,000 อันดับแรก ตัดแพลตฟอร์มเปิดและอีเมลฟรี เหลือ 9,955 โดเมน เป็น `backend/app/data/known_org_domains.txt` ของกฎผู้ส่งและลิงก์สอดคล้อง (decisions.md ข้อ 28) | `48b3462149461511f0bbe85d4f7bef12b89051616542224afa4768d9130be5c0` |
+
+อ้างอิงในเล่ม: Le Pochat et al., "Tranco: A Research-Oriented Top Sites Ranking Hardened Against Manipulation", NDSS 2019
+พร้อมรหัสรายชื่อ `PY4VJ` (รายชื่อ Tranco เปลี่ยนทุกวัน ต้องระบุรหัสให้ผู้อื่นทำซ้ำได้)
+
 ไฟล์ในชุด Kaggle ที่ไม่ใช้: `phishing_email.csv` (ไฟล์รวมของไฟล์อื่น) ไฟล์ใน HuggingFace ที่ไม่ใช้: `webs.json` `urls.json` `combined_*.json` (หน้าเว็บและ URL ไม่ใช่อีเมล)
 
 โหลดใหม่ทั้งหมดเมื่อ 2026-11-28 และตรวจแล้วว่าได้จำนวนต่อแหล่งหลังตัดซ้ำตรงกับ decisions.md ข้อ 17 ทุกแหล่ง

@@ -14,7 +14,7 @@ from app.services.safe_browsing import SAFE_BROWSING_CATEGORIES
 I18N_JS = Path(__file__).resolve().parents[2] / "extension" / "i18n.js"
 
 # หมวดที่ phishing_analyzer.py ใส่เองโดยไม่ผ่านตารางข้างบน
-EXTRA_CATEGORIES = {"no_known_terms", "trusted_sender", "trusted_sender_not_applied"}
+EXTRA_CATEGORIES = {"no_known_terms", "trusted_sender", "trusted_sender_not_applied", "sender_links_consistent"}
 
 
 def _indicator_keys(block: str) -> set[str]:
