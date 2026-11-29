@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     # กฎ "ผู้ส่งและลิงก์สอดคล้อง" (decisions.md ข้อ 28): ผู้ส่งเป็นองค์กรที่รู้จักและลิงก์ทุกอันไปเว็บของผู้ส่ง
     # -> ลด log-odds ของโมเดล 4.0 ก่อนตัดสินระดับ ไม่แตะ risk_score/is_phishing
     sender_consistency_rule: bool = True
+    # กฎผู้ส่งที่ Gmail ยืนยันแล้ว (decisions.md ข้อ 29): ส่วนขยายเห็นเครื่องหมายถูกสีฟ้าข้างชื่อผู้ส่ง -> ลด log-odds 2.0
+    sender_verified_rule: bool = True
     # ===== ตรวจลิงก์กับ Google Safe Browsing v5 (decisions.md ข้อ 27) =====
     # ว่าง = ปิด ส่ง Google เฉพาะ 4 ไบต์แรกของค่าแฮชของลิงก์ ไม่ส่ง URL ใช้ได้เฉพาะงานที่ไม่ใช่เชิงพาณิชย์
     safe_browsing_api_key: str = ""

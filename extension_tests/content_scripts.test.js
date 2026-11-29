@@ -56,3 +56,30 @@ test("unknown mail host means no provider, so nothing is scanned", () => {
   const { evaluate } = loadExtension({ url: "https://example.com/" });
   assert.equal(evaluate(`Providers.forHost()`), null);
 });
+
+// เครื่องหมายผู้ส่งที่ยืนยันแล้วของ Gmail (decisions.md ข้อ 29) โครงสร้างตามที่ scripts/gmail_auth_probe.js เจอบนหน้าจริง
+const BADGE = `<span class="bcd" aria-label="ผู้ส่งที่ยืนยันแล้ว"><img class="bce" alt="ผู้ส่งที่ยืนยันแล้ว"></span>`;
+const header = (extra) => `<div class="adn"><table class="cf ix"><tr><td>
+  <span class="gD" email="security@examplebank.com">Example Bank</span>${extra}</td></tr></table>`;
+const verifiedOf = (html) =>
+  loadExtension({ html }).evaluate(`Providers.forHost("mail.google.com").senderVerified(document.querySelector("span.gD"))`);
+
+test("Gmail verified-sender badge in the email header is detected by its text", () => {
+  assert.equal(verifiedOf(`${header(BADGE)}<div class="a3s">Your code is 123456</div></div>`), true);
+  assert.equal(verifiedOf(`${header("")}<div class="a3s">Your code is 123456</div></div>`), false);
+});
+
+test("a fake badge inside the email body never counts", () => {
+  assert.equal(verifiedOf(`${header("")}<div class="a3s">${BADGE}</div></div>`), false);
+  // แม้เนื้อหาจะอยู่ในตารางเดียวกับหัวอีเมล
+  const sameTable = `<div class="adn"><table><tr><td><span class="gD" email="a@b.com">A</span>
+    <div class="a3s">${BADGE}</div></td></tr></table></div>`;
+  assert.equal(verifiedOf(sameTable), false);
+});
+
+test("Email.getDetails sends the verified flag, defaulting to false", () => {
+  const { evaluate } = loadExtension();
+  assert.equal(evaluate(`new Email({ bodyContent: "x", senderVerified: true }).getDetails().sender_verified`), true);
+  assert.equal(evaluate(`new Email({ bodyContent: "x" }).getDetails().sender_verified`), false);
+  assert.equal(evaluate(`Providers.forHost("outlook.live.com").senderVerified()`), false);
+});

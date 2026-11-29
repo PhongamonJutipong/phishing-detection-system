@@ -1,6 +1,6 @@
 # นโยบายความเป็นส่วนตัว — PhishMail
 
-**ปรับปรุงล่าสุด:** 29 พฤศจิกายน 2569 (ฉบับ `2026-11-29`)
+**ปรับปรุงล่าสุด:** 29 พฤศจิกายน 2569 (ฉบับ `2026-11-29.2`)
 
 PhishMail เป็นส่วนขยาย Chrome ที่ตรวจจับอีเมลฟิชชิงขณะผู้ใช้เปิดอ่านอีเมลใน Gmail
 เอกสารนี้อธิบายว่าส่วนขยายอ่านข้อมูลอะไร ส่งไปที่ใด และเก็บอะไรไว้บ้าง
@@ -26,8 +26,9 @@ PhishMail เป็นส่วนขยาย Chrome ที่ตรวจจ�
 | เนื้อหาอีเมล | วิเคราะห์ข้อความหาสัญญาณฟิชชิง |
 | ลิงก์ในเนื้อหา (ข้อความที่แสดงและที่อยู่ปลายทาง) | ตรวจว่าลิงก์พาไปเว็บไซต์ที่ตรงกับที่แสดงไว้หรือไม่ |
 
-นอกจากข้อมูลของอีเมล ส่วนขยายส่ง**ค่าจริง/เท็จหนึ่งค่า**ว่าผู้ส่งอยู่ในรายชื่อผู้ส่งที่ผู้ใช้เชื่อถือหรือไม่
-(ดูข้อ 5) โดย**ไม่ส่งรายชื่อนั้นไปด้วย**
+นอกจากข้อมูลของอีเมล ส่วนขยายส่ง**ค่าจริง/เท็จสองค่า** คือ ผู้ส่งอยู่ในรายชื่อผู้ส่งที่ผู้ใช้เชื่อถือหรือไม่
+(ดูข้อ 5) โดย**ไม่ส่งรายชื่อนั้นไปด้วย** และ Gmail แสดงเครื่องหมายผู้ส่งที่ยืนยันแล้ว (เครื่องหมายถูกสีฟ้า)
+ข้างชื่อผู้ส่งหรือไม่ ซึ่งอ่านจากหัวอีเมลที่แสดงบนหน้าจอ ใช้ลดการแจ้งเตือนผิดกับอีเมลจากองค์กรที่ได้รับการยืนยัน
 
 ส่วนขยาย **ไม่อ่าน** รายการอีเมลทั้งกล่อง ไม่อ่านไฟล์แนบ ไม่อ่านรายชื่อผู้ติดต่อ
 ไม่อ่านอีเมลฉบับอื่นที่ไม่ได้เปิด และไม่เข้าถึงบัญชี Google ของผู้ใช้
@@ -137,7 +138,7 @@ Google จึงไม่รู้ว่าอีเมลมีลิงก์�
 
 # Privacy Policy — PhishMail
 
-**Last updated:** 29 November 2026 (version `2026-11-29`)
+**Last updated:** 29 November 2026 (version `2026-11-29.2`)
 
 PhishMail is a Chrome extension that detects phishing emails while the user reads
 mail in Gmail. This document explains what the extension reads, where it sends
@@ -158,8 +159,10 @@ Once consent is given, the extension reads **only the currently open email**:
 its subject, sender address, body text, and the links in the body (the text shown
 and the address each link actually leads to). Links are checked to see whether they
 lead to the website they claim to; the sender's domain is compared with the links' domains.
-The extension also sends **a single true/false value** saying whether the sender is on the
-user's list of trusted senders (see section 5); **the list itself is never sent**.
+The extension also sends **two true/false values**: whether the sender is on the user's list of
+trusted senders (see section 5; **the list itself is never sent**), and whether Gmail shows its
+verified-sender check mark next to the sender's name, read from the email header on screen. The
+second value is used to reduce false warnings on email from verified organizations.
 
 It does **not** read the mailbox listing, attachments, contacts, other messages,
 or the user's Google account.

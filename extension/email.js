@@ -4,6 +4,7 @@
 class Email {
   constructor({
     emailId = null, subject = "", sender = null, bodyContent = "", timeStamp = new Date(), links = [], trustedSender = false,
+    senderVerified = false,
   } = {}) {
     this.emailId = emailId;
     this.subject = subject;
@@ -14,6 +15,8 @@ class Email {
     this.links = links;
     // ผู้ส่งอยู่ในรายชื่อที่ผู้ใช้เชื่อถือหรือไม่ (ส่งไปแค่ค่าจริง/เท็จ ไม่ส่งรายชื่อ)
     this.trustedSender = trustedSender;
+    // Gmail แสดงเครื่องหมายผู้ส่งที่ยืนยันแล้วข้างชื่อผู้ส่งหรือไม่ (ส่งแค่ค่าจริง/เท็จ decisions.md ข้อ 29)
+    this.senderVerified = senderVerified;
   }
 
   /** getDetails(): แปลงข้อมูลให้อยู่ในรูปแบบ JSON ตามโครงสร้างที่ API กำหนด */
@@ -26,6 +29,7 @@ class Email {
       time_stamp: this.timeStamp.toISOString(),
       links: this.links,
       trusted_sender: this.trustedSender,
+      sender_verified: this.senderVerified,
     };
   }
 

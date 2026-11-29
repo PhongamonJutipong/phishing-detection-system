@@ -87,6 +87,7 @@ class EmailScanner {
       emailId: provider.emailId(bodyEl),
       subject: subjectEl ? subjectEl.innerText.trim() : "",
       sender: senderEl ? provider.senderAddress(senderEl) : null,
+      senderVerified: senderEl && provider.senderVerified ? provider.senderVerified(senderEl) : false,
       bodyContent: bodyEl.innerText.trim(),
       timeStamp: new Date(),
       links: this.collectLinks(bodyEl),

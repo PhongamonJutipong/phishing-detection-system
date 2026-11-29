@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import math
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Iterable
@@ -59,6 +60,16 @@ def known_org_domains() -> frozenset[str]:
     return frozenset(line.strip().lower() for line in lines if line.strip() and not line.startswith("#"))
 
 
+def _risky_link(host: str, domain: str) -> bool:
+    """ลิงก์ย่อ ลิงก์เลข IP และ Google Docs (ใครก็สร้างได้) ทำให้กฎลดคะแนนทุกข้อไม่ทำงาน"""
+    return _is_ip(host) or host in SHORTENERS or domain in SHORTENERS or host in GOOGLE_DOCS_HOSTS
+
+
+def _hosts_and_domains(urls: Iterable[str]) -> list[tuple[str, str]]:
+    hosts = [h for h in (_host_of(u) for u in urls) if h]
+    return [(h, h if _is_ip(h) else registrable_domain(h)) for h in hosts]
+
+
 def sender_links_consistent(
     sender_domain: str | None,
     urls: Iterable[str],
@@ -68,18 +79,48 @@ def sender_links_consistent(
     known = known_org_domains() if known is None else known
     if not sender_domain or sender_domain in FREEMAIL or sender_domain in OPEN_PLATFORMS or sender_domain not in known:
         return False
-    hosts = [h for h in (_host_of(u) for u in urls) if h]
-    if not hosts:
+    links = _hosts_and_domains(urls)
+    if not links or sender_domain not in {domain for _, domain in links}:
         return False
-    domains = [h if _is_ip(h) else registrable_domain(h) for h in hosts]
-    if sender_domain not in domains:
-        return False
-    for host, domain in zip(hosts, domains):
-        if _is_ip(host) or host in SHORTENERS or domain in SHORTENERS or host in GOOGLE_DOCS_HOSTS:
+    for host, domain in links:
+        if _risky_link(host, domain):
             return False
         if not (domain == sender_domain or domain in INTERMEDIARY_DOMAINS or host in INTERMEDIARY_HOSTS):
             return False
     return not has_reward_offer
+
+
+# ---------- กฎผู้ส่งที่ยืนยันแล้ว (decisions.md ข้อ 29) ----------
+# Gmail แสดงเครื่องหมายถูกสีฟ้าเมื่อผู้ส่งผ่าน BIMI ซึ่งต้องมีใบรับรองโลโก้ (VMC/CMC) และ DMARC แบบบังคับ
+# โดเมนหน้าตาคล้ายของจริงได้เครื่องหมายนี้ยาก ต่างจาก DMARC อย่างเดียวที่ผ่านได้ด้วยโดเมนของผู้โจมตีเอง (ข้อ 24)
+VERIFIED_CATEGORY = "sender_verified"
+VERIFIED_WEIGHT = -2.0
+# อักขระล่องหน และตัวอักษรกรีก/ซีริลลิกที่หน้าตาเหมือนละติน (อ้างด้วยรหัสอักขระ ไม่ใส่ตัวอักษรภาษาอื่นในโค้ด)
+_INVISIBLE = frozenset({0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x00AD, 0x034F, 0x180E})
+_LOOKALIKE_RANGES = ((0x0370, 0x03FF), (0x0400, 0x04FF))
+_LATIN = re.compile(r"[A-Za-z]")
+EVASION_LIMIT = 3
+
+
+def evasion_traces(text: str) -> int:
+    """จำนวนร่องรอยการหลบการตรวจ: อักขระล่องหน + คำที่มีอักษรละตินปนอักษรหน้าตาคล้ายกัน"""
+    invisible = sum(1 for ch in text if ord(ch) in _INVISIBLE)
+    mixed = sum(
+        1 for word in text.split()
+        if _LATIN.search(word) and any(lo <= ord(ch) <= hi for ch in word for lo, hi in _LOOKALIKE_RANGES)
+    )
+    return invisible + mixed
+
+
+def verified_sender_applies(
+    sender_verified: bool, sender_domain: str | None, urls: Iterable[str], text: str, sender: str | None,
+) -> bool:
+    """เครื่องหมายยืนยันจาก Gmail + ผู้ส่งไม่ใช่แพลตฟอร์มเปิด/อีเมลฟรี + ไม่มีลิงก์เสี่ยง + ไม่มีร่องรอยหลบการตรวจ"""
+    if not sender_verified or not sender_domain or sender_domain in FREEMAIL or sender_domain in OPEN_PLATFORMS:
+        return False
+    if any(_risky_link(host, domain) for host, domain in _hosts_and_domains(urls)):
+        return False
+    return evasion_traces(text) + evasion_traces(sender or "") < EVASION_LIMIT
 
 
 def shift_log_odds(probability: float, weight: float) -> float:

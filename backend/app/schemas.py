@@ -31,6 +31,10 @@ class EmailAnalyzeRequest(BaseModel):
         default=False,
         description="ผู้ใช้ระบุว่าเชื่อถือโดเมนของผู้ส่งนี้ (ส่วนขยายเทียบกับรายชื่อในเครื่อง ส่งมาแค่ค่าจริง/เท็จ)",
     )
+    sender_verified: bool = Field(
+        default=False,
+        description="Gmail แสดงเครื่องหมายผู้ส่งที่ยืนยันแล้ว (BIMI) ข้างชื่อผู้ส่งหรือไม่ (decisions.md ข้อ 29)",
+    )
 
     @field_validator("body_content")
     @classmethod

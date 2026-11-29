@@ -37,6 +37,9 @@ function closestAny(el, selector) {
   return null;
 }
 
+// ข้อความของเครื่องหมายผู้ส่งที่ยืนยันแล้วของ Gmail (ตัวพิมพ์เล็ก) ภาษาไทยยืนยันกับหน้าจริงแล้ว
+const VERIFIED_SENDER_LABELS = new Set(["ผู้ส่งที่ยืนยันแล้ว", "verified sender"]);
+
 const PROVIDERS = [
   {
     id: "gmail",
@@ -61,6 +64,24 @@ const PROVIDERS = [
     /** span.gD เก็บที่อยู่อีเมลผู้ส่งไว้ในแอตทริบิวต์ email */
     senderAddress(senderEl) {
       return senderEl.getAttribute("email") || senderEl.innerText.trim();
+    },
+
+    /**
+     * เครื่องหมายถูกสีฟ้า "ผู้ส่งที่ยืนยันแล้ว" (BIMI) ข้างชื่อผู้ส่ง (decisions.md ข้อ 29)
+     * ยืนยันกับหน้าจริงแล้วด้วย scripts/gmail_auth_probe.js: เป็น span ที่มี aria-label / alt เป็นข้อความนี้
+     * อยู่ในตารางหัวอีเมลเดียวกับ span.gD มีให้อ่านตั้งแต่เปิดอีเมล ไม่ต้องกดเปิดกล่องรายละเอียด
+     * ค้นด้วยข้อความ ไม่ใช่คลาส (คลาสถูก minify) และค้นเฉพาะหัวอีเมล ข้ามเนื้อหาอีเมล
+     * ผู้ส่งจึงปลอมเครื่องหมายด้วย HTML ในเนื้อหาไม่ได้ ข้อความภาษาอังกฤษยังไม่ได้ยืนยันกับหน้าจริง
+     */
+    senderVerified(senderEl) {
+      if (!senderEl || senderEl.closest("div.a3s")) return false;
+      const header = senderEl.closest("table");
+      if (!header || header.closest("div.a3s")) return false;
+      return [...header.querySelectorAll("[aria-label], [alt]")].some(
+        (el) =>
+          !el.closest("div.a3s") &&
+          ["aria-label", "alt"].some((attr) => VERIFIED_SENDER_LABELS.has((el.getAttribute(attr) || "").trim().toLowerCase()))
+      );
     },
   },
 
@@ -96,6 +117,11 @@ const PROVIDERS = [
     /** Outlook มักเก็บที่อยู่ผู้ส่งไว้ใน title ของ element ชื่อผู้ส่ง */
     senderAddress(senderEl) {
       return senderEl.getAttribute("title") || senderEl.innerText.trim();
+    },
+
+    /** ยังไม่ได้สำรวจว่า Outlook แสดงผลยืนยันผู้ส่งอย่างไร ถือว่าไม่ได้ยืนยัน (กฎลดคะแนนไม่ทำงาน) */
+    senderVerified() {
+      return false;
     },
   },
 ];

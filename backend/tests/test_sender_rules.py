@@ -112,3 +112,56 @@ def test_safe_browsing_always_wins(client, known_bank):
     assert res["risk_level"] == "dangerous"
     categories = [i["category"] for i in res["indicators"]]
     assert "safe_browsing_match" in categories and "sender_links_consistent" not in categories
+
+
+# ---------- กฎผู้ส่งที่ Gmail ยืนยันแล้ว (decisions.md ข้อ 29) ----------
+from app.services.sender_rules import evasion_traces, verified_sender_applies  # noqa: E402
+
+ZERO_WIDTH = chr(0x200B)
+LOOKALIKE_A = chr(0x0430)  # อักษรที่หน้าตาเหมือน a ของละติน (ใช้รหัสอักขระ ไม่ใส่ตัวอักษรภาษาอื่นในไฟล์)
+
+
+def test_evasion_traces_counts_invisible_characters_and_lookalike_words():
+    assert evasion_traces("Your account is ready") == 0
+    assert evasion_traces("บัญชีของคุณพร้อมใช้งานแล้ว") == 0
+    assert evasion_traces(f"pass{ZERO_WIDTH}word ver{ZERO_WIDTH}ify log{ZERO_WIDTH}in") == 3
+    assert evasion_traces(f"p{LOOKALIKE_A}ypal account") == 1
+
+
+@pytest.mark.parametrize("verified, domain, urls, text, expected", [
+    (True, "examplebank.com", ["https://www.examplebank.com/a", "https://partner.example/b"], "hello", True),
+    (True, "examplebank.com", [], "hello", True),                                    # ไม่ต้องมีลิงก์
+    (False, "examplebank.com", ["https://www.examplebank.com/a"], "hello", False),
+    (True, None, [], "hello", False),
+    (True, "gmail.com", [], "hello", False),                                         # อีเมลฟรี
+    (True, "sharepoint.com", [], "hello", False),                                    # แพลตฟอร์มเปิด
+    (True, "examplebank.com", ["https://bit.ly/abc"], "hello", False),
+    (True, "examplebank.com", ["http://185.23.44.10/x"], "hello", False),
+    (True, "examplebank.com", ["https://docs.google.com/forms/x"], "hello", False),
+    (True, "examplebank.com", [], f"a{ZERO_WIDTH}b c{ZERO_WIDTH}d e{ZERO_WIDTH}f", False),  # ร่องรอยหลบการตรวจ 3 จุด
+])
+def test_verified_rule_conditions(verified, domain, urls, text, expected):
+    assert verified_sender_applies(verified, domain, urls, text, "Example Bank <security@examplebank.com>") is expected
+
+
+def test_verified_flag_lowers_only_the_level(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "sender_consistency_rule", False)  # วัดกฎนี้กฎเดียว
+    plain = _analyze(client, sender_verified=False)
+    verified = _analyze(client, sender_verified=True)
+    assert verified["risk_score"] == plain["risk_score"] and verified["is_phishing"] == plain["is_phishing"]
+    assert ORDER[verified["risk_level"]] <= ORDER[plain["risk_level"]]
+    assert {"category": "sender_verified", "phrases": ["examplebank.com"]} in verified["indicators"]
+    assert not any(i["category"] == "sender_verified" for i in plain["indicators"])
+
+
+def test_both_sender_rules_can_apply_together(client, known_bank):
+    res = _analyze(client, links=OWN_LINK, sender_verified=True)
+    categories = {i["category"] for i in res["indicators"]}
+    assert {"sender_links_consistent", "sender_verified"} <= categories
+
+
+def test_old_extension_without_the_flag_is_treated_as_not_verified(client):
+    res = _analyze(client)
+    assert not any(i["category"] == "sender_verified" for i in res["indicators"])

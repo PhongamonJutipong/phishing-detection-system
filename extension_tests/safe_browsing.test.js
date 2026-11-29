@@ -49,7 +49,8 @@ test("consent given to an older policy version counts as not asked", async () =>
   const old = loadExtension({ html: BODY, storage: { PRIVACY_CONSENT: "accepted" } });
   assert.equal(await old.evaluate("Config.currentConsent()"), null);
 
-  const current = loadExtension({ html: BODY, storage: { PRIVACY_CONSENT: "accepted", PRIVACY_CONSENT_VERSION: "2026-11-29" } });
+  const version = loadExtension().evaluate("Config.PRIVACY_POLICY_VERSION");
+  const current = loadExtension({ html: BODY, storage: { PRIVACY_CONSENT: "accepted", PRIVACY_CONSENT_VERSION: version } });
   assert.equal(await current.evaluate("Config.currentConsent()"), "accepted");
   assert.equal(await current.evaluate("PrivacyConsent.ensure()"), true);
   assert.equal(current.window.document.querySelector(".pd-privacy"), null, "no dialog when already answered");
@@ -64,6 +65,6 @@ test("asking again records the current policy version", async () => {
   assert.match(dialog.textContent, /Google Safe Browsing/);
   dialog.querySelector(".pd-btn-accept").click();
   assert.equal(await answer, true);
-  assert.equal(env.chrome.store.PRIVACY_CONSENT_VERSION, "2026-11-29");
+  assert.equal(env.chrome.store.PRIVACY_CONSENT_VERSION, env.evaluate("Config.PRIVACY_POLICY_VERSION"));
   assert.equal(env.chrome.store.PRIVACY_CONSENT, "accepted");
 });

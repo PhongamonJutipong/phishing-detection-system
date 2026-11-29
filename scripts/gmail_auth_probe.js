@@ -4,16 +4,19 @@
  *
  * วิธีใช้
  *   1. เปิดอ่านอีเมลจากผู้ส่งที่มีเครื่องหมายถูกสีฟ้าหลังชื่อ (เช่น อีเมลรหัสยืนยันจากบริการใหญ่)
- *   2. กด F12 เปิด DevTools แล้วไปแท็บ Console
- *   3. คัดลอกไฟล์นี้ทั้งไฟล์ไปวางแล้วกด Enter
- *   4. กดลูกศรใต้ชื่อผู้ส่ง ("ถึง ฉัน ▾") ให้รายละเอียดผู้ส่งเปิดขึ้น แล้ววางสคริปต์กด Enter อีกรอบ
+ *   2. กด Ctrl+Shift+J เปิด DevTools ที่แท็บ Console
+ *   3. คัดลอกไฟล์นี้ทั้งไฟล์ไปวางแล้วกด Enter รอบที่ 1 รันทันที
+ *   4. ภายใน 8 วินาที กดลูกศรใต้ชื่อผู้ส่ง ("ถึง ฉัน ▾") ในหน้าอีเมลแล้วรอเฉย ๆ ห้ามคลิกกลับมาที่ Console
+ *      รอบที่ 2 จะรันเองตอนกล่องรายละเอียดยังเปิดอยู่ (Gmail ปิดกล่องนี้ทันทีที่หน้าเว็บเสียโฟกัส
+ *      ถ้ากลับไปคลิก Console เพื่อรันเอง กล่องจะปิดก่อนสคริปต์ได้อ่าน)
  *   5. คัดลอกผลทั้งสองรอบส่งกลับมา (ตรวจดูก่อนส่งได้ ไม่มีเนื้อหาอีเมล)
  *
  * สคริปต์นี้อ่านอย่างเดียว ไม่แก้หน้าเว็บ ไม่ส่งข้อมูลออกไปไหน และไม่พิมพ์เนื้อหาอีเมล
  * พิมพ์แค่โครงสร้าง (แท็ก คลาส ชื่อแอตทริบิวต์) กับข้อความสั้น ๆ ที่ตรงกับรูปแบบที่ค้นหา
  * เช่น ข้อความ tooltip ของเครื่องหมายยืนยัน และค่าหลังคำว่า signed-by ซึ่งเป็นชื่อโดเมน
  */
-(function probeSenderAuth() {
+(function () {
+function probeSenderAuth(round) {
   const VERIFY = /verif|ยืนยัน|ตรวจสอบแล้ว/i;
   const DETAIL_LABEL = /mailed-by|signed-by|security|ส่ง.{0,12}โดย|ลง.{0,8}โดย|ลงนาม|ความปลอดภัย/i;
   const ATTRS = ["aria-label", "data-tooltip", "title", "alt"];
@@ -23,7 +26,7 @@
     (typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).join(".") : "");
   const visible = (el) => el.offsetParent !== null;
 
-  console.log("%csender auth probe", "font-weight:bold;font-size:14px");
+  console.log(`%csender auth probe รอบที่ ${round}`, "font-weight:bold;font-size:14px");
   const senders = [...document.querySelectorAll("span.gD")].filter(visible);
   console.log(`ชื่อผู้ส่ง (span.gD) ที่มองเห็น: ${senders.length}`);
   if (!senders.length) {
@@ -66,11 +69,21 @@
     if (!text || text.length > 30 || !DETAIL_LABEL.test(text)) continue;
     const el = walker.currentNode.parentElement;
     if (!el || !visible(el) || el.closest("div.a3s")) continue; // ข้ามเนื้อหาอีเมล
-    const cell = el.closest("td") || el;
-    const next = cell.nextElementSibling;
-    details.push({ label: text, element: describe(el), value: short(next ? next.innerText : "", 80) });
+    // ค่าอยู่ในแถวเดียวกับป้ายชื่อ (ไม่ใช่ช่องถัดไปเสมอ) จึงเอาข้อความทั้งแถวแล้วตัดป้ายชื่อออก
+    const row = el.closest("tr") || el.parentElement || el;
+    const value = short((row.innerText || "").replace(text, ""), 80);
+    details.push({ label: text, element: describe(el), row: describe(row), value });
   }
   console.log("\n--- 2) รายละเอียดผู้ส่ง ---");
   if (details.length) console.table(details.slice(0, 20));
-  else console.log("ไม่เจอ ถ้ายังไม่ได้กดลูกศรใต้ชื่อผู้ส่ง ให้กดแล้วรันสคริปต์อีกรอบ");
+  else console.log("ไม่เจอ (รอบที่ 1 ไม่เจอเป็นเรื่องปกติ กล่องรายละเอียดยังไม่ได้เปิด)");
+}
+
+const WAIT_SECONDS = 8;
+probeSenderAuth(1);
+console.log(
+  `%cภายใน ${WAIT_SECONDS} วินาที: กดลูกศรใต้ชื่อผู้ส่ง ("ถึง ฉัน ▾") ในหน้าอีเมล แล้วรอเฉย ๆ ห้ามคลิกกลับมาที่ Console`,
+  "color:#d93025;font-weight:bold;font-size:13px"
+);
+setTimeout(() => probeSenderAuth(2), WAIT_SECONDS * 1000);
 })();

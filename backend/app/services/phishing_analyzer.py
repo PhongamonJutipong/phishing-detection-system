@@ -17,8 +17,9 @@ from app.nlp.nlp_process import NLPProcess
 from app.schemas import EmailAnalyzeRequest, EmailAnalyzeResponse, HighlightTerm, Indicator
 from app.services.link_analyzer import LINK_CATEGORIES, analyze_links
 from app.services.sender_rules import CATEGORY as SENDER_RULE_CATEGORY
+from app.services.sender_rules import VERIFIED_CATEGORY, VERIFIED_WEIGHT
 from app.services.sender_rules import WEIGHT as SENDER_RULE_WEIGHT
-from app.services.sender_rules import sender_links_consistent, shift_log_odds
+from app.services.sender_rules import sender_links_consistent, shift_log_odds, verified_sender_applies
 from app.services.safe_browsing import (
     MATCH_CATEGORY,
     SAFE_BROWSING_CATEGORIES,
@@ -156,7 +157,9 @@ class PhishingAnalyzer:
         # (ค่าที่บันทึกลงฐานข้อมูลและใช้วัดผลตามบทที่ 3 จึงยังเป็นผลของ Naive Bayes ล้วน)
         link_report = analyze_links(email.sender, raw_text, [(l.text, l.href) for l in email.links])
 
-        # กฎผู้ส่งและลิงก์สอดคล้อง (decisions.md ข้อ 28): ลด log-odds 4.0 ก่อนตัดสินระดับ
+        # กฎลดคะแนนจากผู้ส่ง บวกน้ำหนักเข้ากับ log-odds ก่อนตัดสินระดับ (ทำงานพร้อมกันได้ รวมกันเป็น -6.0)
+        #  - ผู้ส่งและลิงก์สอดคล้อง -4.0 (decisions.md ข้อ 28)
+        #  - ผู้ส่งที่ Gmail ยืนยันแล้ว (เครื่องหมายถูกสีฟ้า) -2.0 (ข้อ 29)
         # ใช้เฉพาะกับระดับที่ผู้ใช้เห็น probability/is_phishing ยังเป็นของโมเดล ตรวจลิงก์และ Safe Browsing ยังทำงานต่อด้านล่าง
         consistent_sender = (
             link_report.sender_domain
@@ -164,7 +167,14 @@ class PhishingAnalyzer:
                 link_report.sender_domain, link_report.urls, any(i["category"] == "reward" for i in indicators)
             ) else None
         )
-        level_probability = shift_log_odds(probability, SENDER_RULE_WEIGHT) if consistent_sender else probability
+        verified_sender = (
+            link_report.sender_domain
+            if settings.sender_verified_rule and verified_sender_applies(
+                email.sender_verified, link_report.sender_domain, link_report.urls, raw_text, email.sender
+            ) else None
+        )
+        rule_weight = (SENDER_RULE_WEIGHT if consistent_sender else 0.0) + (VERIFIED_WEIGHT if verified_sender else 0.0)
+        level_probability = shift_log_odds(probability, rule_weight) if rule_weight else probability
         level = risk_level_for(level_probability, threshold)
 
         # ลิงก์ที่ Google Safe Browsing รายงานว่าเป็นฟิชชิงหรือมัลแวร์: ขึ้น "อันตราย" ทันที (decisions.md ข้อ 27)
@@ -178,13 +188,16 @@ class PhishingAnalyzer:
             level = "dangerous"
         elif link_report.escalate and level == "safe":
             level = "suspicious"
-        if consistent_sender and not reputation:
+        if not reputation:
             # ไม่ใส่ในสัญญาณของลิงก์ เพื่อไม่ให้ไปปิดทางของผู้ส่งที่เชื่อถือ (links_stay_on_sender_domain)
-            indicators.append({"category": SENDER_RULE_CATEGORY, "phrases": [consistent_sender]})
+            if consistent_sender:
+                indicators.append({"category": SENDER_RULE_CATEGORY, "phrases": [consistent_sender]})
+            if verified_sender:
+                indicators.append({"category": VERIFIED_CATEGORY, "phrases": [verified_sender]})
 
         # ผู้ส่งที่ผู้ใช้ระบุเองว่าเชื่อถือ: ลดเป็น "ปลอดภัย" ได้ก็ต่อเมื่อลิงก์ทุกอันอยู่ในโดเมนของผู้ส่ง
         # และไม่มีสัญญาณลิงก์ผิดปกติเลย (decisions.md ข้อ 18) ระบบลดระดับได้สองทาง คือข้อนี้
-        # กับกฎผู้ส่งและลิงก์สอดคล้องด้านบน (ข้อ 28) ซึ่งไม่ต้องให้ผู้ใช้ตั้งเอง แต่ต้องเป็นองค์กรในรายชื่อ
+        # กับกฎลดคะแนนจากผู้ส่งด้านบน (ข้อ 28-29) ซึ่งไม่ต้องให้ผู้ใช้ตั้งเอง แต่ต้องผ่านเงื่อนไขของกฎ
         #  - โดเมนหน้าตาคล้ายของจริงไม่อยู่ในรายชื่อที่ผู้ใช้เลือกเอง จึงไม่ได้ประโยชน์จากข้อนี้
         #  - ถ้ามีคนปลอมช่อง From เป็นโดเมนที่เชื่อถือ แต่ลิงก์ทุกอันไปเว็บจริง กดไปก็ไม่เป็นอันตราย
         #  - ไม่กันการหลอกให้โทรหรือโอนเงินโดยไม่มีลิงก์ ข้อความในรายละเอียดจึงเตือนเรื่องนี้ไว้
@@ -318,7 +331,7 @@ class PhishingAnalyzer:
         for indicator in indicators:
             # สัญญาณจากลิงก์เป็นชื่อโดเมนปลายทาง ซึ่งมักไม่ปรากฏเป็นข้อความในอีเมล จึงไม่นำไปไฮไลต์
             if indicator["category"] in LINK_CATEGORIES or indicator["category"] in SAFE_BROWSING_CATEGORIES \
-                    or indicator["category"] == SENDER_RULE_CATEGORY:
+                    or indicator["category"] in (SENDER_RULE_CATEGORY, VERIFIED_CATEGORY):
                 continue
             for phrase in indicator["phrases"]:
                 highlights.append({"phrase": phrase, "reason": indicator["category"], "weight": 0.0})
