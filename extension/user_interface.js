@@ -8,6 +8,8 @@
  */
 const LEVEL_ICON = { dangerous: "⚠️", suspicious: "⚠️", safe: "✅" };
 const HIGHLIGHT_CLASS = "pd-highlight";
+const GOOGLE_ADVISORY_TEXT = "Advisory provided by Google";
+const GOOGLE_ADVISORY_URL = "https://developers.google.com/safe-browsing/v4/advisory";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -18,6 +20,15 @@ function el(tag, className, text) {
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * คะแนนสำหรับแสดงผล: จำนวนเต็มและไม่เกิน 99
+ * Naive Bayes ให้ความน่าจะเป็นสุดโต่ง (99.99% บนอีเมล OTP จริงก็มี) ตัวเลขทศนิยมจึงดูแน่นอนเกินจริง
+ * ระดับความเสี่ยงคือสิ่งที่ผู้ใช้ควรดูเป็นหลัก (decisions.md ข้อ 26)
+ */
+function formatRiskScore(percentage) {
+  return String(Math.min(99, Math.round(Number(percentage) || 0)));
 }
 
 class UserInterface {
@@ -65,12 +76,16 @@ class UserInterface {
   renderRiskSummary() {
     const level = this.riskLevel || "safe";
     const badge = this.ensureBadge(`pd-badge pd-level-${level}`);
-    const score = Number(this.result.risk_percentage).toFixed(2);
+    const score = formatRiskScore(this.result.risk_percentage);
     // ลดระดับเพราะผู้ส่งที่เชื่อถือ: บอกตรง ๆ ไม่งั้นป้ายสีเขียวคู่กับคะแนน 90% จะดูขัดกันเอง
     const loweredByTrust = (this.result.indicators || []).some((i) => i.category === "trusted_sender");
+    // ระดับเป็นข้อความหลัก คะแนนเป็นตัวเล็ก (decisions.md ข้อ 26)
+    const scoreEl = el("span", "pd-badge-score", this.t("badgeScore", { score }));
+    scoreEl.title = this.t("badgeScoreHint");
     badge.append(
       el("span", "pd-badge-icon", LEVEL_ICON[level]),
-      el("span", "pd-badge-score", this.t(loweredByTrust ? "badgeTrusted" : "badgeRisk", { score })),
+      el("span", "pd-badge-level", this.t(loweredByTrust ? "badgeTrusted" : this.levelKey(level))),
+      scoreEl,
       el("span", "pd-badge-link", `${this.t("badgeDetails")} ⓘ`)
     );
     badge.title = this.t(this.levelKey(level));
@@ -80,7 +95,7 @@ class UserInterface {
 
   showLoading() {
     const badge = this.ensureBadge("pd-badge pd-level-loading");
-    badge.append(el("span", "pd-spinner"), el("span", "pd-badge-score", this.t("badgeLoading")));
+    badge.append(el("span", "pd-spinner"), el("span", "pd-badge-level", this.t("badgeLoading")));
     badge.onclick = null;
   }
 
@@ -90,7 +105,7 @@ class UserInterface {
     const badge = this.ensureBadge("pd-badge pd-level-error");
     badge.append(
       el("span", "pd-badge-icon", "⛔"),
-      el("span", "pd-badge-score", `${this.t("badgeError")}: ${this.t(`error_${code || "SERVER_ERROR"}`)}`),
+      el("span", "pd-badge-level", `${this.t("badgeError")}: ${this.t(`error_${code || "SERVER_ERROR"}`)}`),
       el("span", "pd-badge-link", this.t("badgeRetry"))
     );
     badge.onclick = () => this.onRetry && this.onRetry();
@@ -119,9 +134,10 @@ class UserInterface {
     const scoreRow = el("div", "pd-score-row");
     scoreRow.append(
       el("span", "pd-score-label", this.t("reportScore")),
-      el("span", "pd-score-value", `${Number(r.risk_percentage).toFixed(2)}%`)
+      el("span", "pd-score-value", `${formatRiskScore(r.risk_percentage)}%`)
     );
     body.append(scoreRow);
+    body.append(el("p", "pd-score-hint", this.t("badgeScoreHint")));
 
     const facts = el("dl", "pd-facts");
     const addFact = (label, value) => facts.append(el("dt", null, label), el("dd", null, value));
@@ -145,6 +161,7 @@ class UserInterface {
     }
     if (!list.children.length) list.append(el("li", null, this.t("detailNoIndicator")));
     body.append(list);
+    if ((r.indicators || []).some((i) => i.category === "safe_browsing_match")) body.append(this.renderGoogleAdvisory());
 
     body.append(el("h3", "pd-section-title", this.t("reportRecommendation")));
     const recommendKey = { dangerous: "recommendDangerous", suspicious: "recommendSuspicious", safe: "recommendSafe" }[level];
@@ -164,6 +181,22 @@ class UserInterface {
     this._escHandler = (e) => e.key === "Escape" && this.closeDetailedAnalysis();
     document.addEventListener("keydown", this._escHandler);
     closeBtn.focus();
+  }
+
+  /**
+   * ข้อความที่ข้อตกลงการใช้งาน Google Safe Browsing บังคับให้แสดงทุกครั้งที่เตือนจากข้อมูลของ Google
+   * (decisions.md ข้อ 27): ข้อจำกัดของข้อมูล และบรรทัด "Advisory provided by Google" พร้อมลิงก์
+   * บรรทัดนี้ต้องเป็นข้อความตามที่ Google กำหนด จึงไม่แปล และห้ามใส่ในคำเตือนที่ไม่ได้มาจาก Google
+   */
+  renderGoogleAdvisory() {
+    const box = el("div", "pd-google-advisory");
+    box.append(el("p", "pd-google-notice", this.t("safeBrowsingNotice")));
+    const link = el("a", "pd-google-attribution", GOOGLE_ADVISORY_TEXT);
+    link.href = GOOGLE_ADVISORY_URL;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    box.append(link);
+    return box;
   }
 
   /**

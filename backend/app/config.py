@@ -5,6 +5,7 @@ Class Config (แผนภาพคลาส รูปที่ 3.2) — ฝั�
 สำหรับดึงค่าตามคีย์เพื่อนำไปใช้ในคลาสอื่น
 """
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -35,8 +36,22 @@ class Settings(BaseSettings):
     suspicious_threshold: float = 0.3
     # ภาษาใดมีสัดส่วนตัวอักษรอย่างน้อยเท่านี้ จึงจะส่งให้โมเดลภาษานั้นวิเคราะห์
     min_language_ratio: float = 0.15
-    # จำนวนคำเสี่ยงสูงสุดที่ส่งกลับไปไฮไลต์
-    max_highlight_terms: int = 15
+    # วิธีเลือกโมเดลภาษา (decisions.md ข้อ 25)
+    #   thai_first = มีอักษรไทยถึง min_language_ratio ใช้โมเดลไทย ไม่งั้นใช้โมเดลอังกฤษ (ตรงกับวิธีแบ่งข้อมูลตอนเทรน)
+    #   max        = ส่งให้ทุกภาษาที่ถึงเกณฑ์แล้วเลือกคะแนนสูงสุด ตาม UC-04 ข้อ 9–11 เดิม
+    language_routing: Literal["thai_first", "max"] = "thai_first"
+    # คำเสี่ยงจากโมเดลที่ส่งกลับไปไฮไลต์ (decisions.md ข้อ 23): ไม่เกิน max_highlight_terms คำ
+    # และต้องมีน้ำหนักอย่างน้อย highlight_min_ratio เท่าของคำที่หนักที่สุด เดิมไฮไลต์ 15 คำเกือบทุกฉบับ
+    # คำท้ายรายการน้ำหนักแทบเป็นศูนย์ (if / no / not) หน้าอีเมลจึงดูเพี้ยนและไม่ช่วยอธิบาย
+    # ===== ตรวจลิงก์กับ Google Safe Browsing v5 (decisions.md ข้อ 27) =====
+    # ว่าง = ปิด ส่ง Google เฉพาะ 4 ไบต์แรกของค่าแฮชของลิงก์ ไม่ส่ง URL ใช้ได้เฉพาะงานที่ไม่ใช่เชิงพาณิชย์
+    safe_browsing_api_key: str = ""
+    # เวลารวมต่ออีเมลหนึ่งฉบับ เกินแล้วถือว่าตรวจไม่สำเร็จ (ไม่ทำให้ผลรอนานเกินเกณฑ์ 2 วินาทีของข้อ 1.4.2)
+    safe_browsing_timeout_seconds: float = 1.5
+    safe_browsing_threat_types: str = "SOCIAL_ENGINEERING,MALWARE"
+    safe_browsing_max_urls: int = 30
+    max_highlight_terms: int = 5
+    highlight_min_ratio: float = 0.5
 
     # encryptionKey ของ DatabaseManager (Fernet key แบบ urlsafe base64 32 ไบต์)
     # สร้างด้วย: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
@@ -58,6 +73,9 @@ class Settings(BaseSettings):
 
     # ลบข้อมูลที่เก่ากว่ากี่วัน (0 = ไม่ลบอัตโนมัติ)
     data_retention_days: int = 90
+    # ลบข้อมูลที่หมดอายุซ้ำทุกกี่ชั่วโมงระหว่างที่ระบบรันอยู่ (0 = ลบแค่ตอนเริ่มระบบ)
+    # ทุกโปรเซสของ uvicorn ลบเองตามรอบ การลบซ้ำกันไม่เป็นปัญหาเพราะลบเฉพาะแถวที่หมดอายุแล้ว
+    purge_interval_hours: float = 24
 
     # กุญแจสำหรับทำ HMAC ของ body_hash เพื่อไม่ให้ผู้อื่นนำอีเมลที่มีอยู่มาแฮชเทียบ
     # ว่าเคยผ่านระบบหรือไม่ได้ ว่างไว้จะใช้ encryption_key แทน

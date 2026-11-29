@@ -278,6 +278,16 @@ class DatabaseManager:
         logger.log_info(f"ลบข้อมูลที่หมดอายุแล้ว {len(expired_ids)} อีเมล คงเหลือรอลบ {remaining}")
         return {"deleted_emails": len(expired_ids), "remaining": remaining}
 
+    def purge_all_expired(self, batch_size: int = 1000, max_batches: int = 1000) -> dict:
+        """เรียก purge_expired ซ้ำจนไม่เหลือข้อมูลที่หมดอายุ (ใช้ตอนเริ่มระบบและการลบตามรอบ)"""
+        deleted, result = 0, {"remaining": 0}
+        for _ in range(max_batches):
+            result = self.purge_expired(batch_size)
+            deleted += result["deleted_emails"]
+            if result["deleted_emails"] == 0 or result["remaining"] == 0:
+                break
+        return {"deleted_emails": deleted, "remaining": result["remaining"]}
+
     # ---------- getFeedbackData ----------
     def get_feedback_data(self, recent_limit: int = 20) -> dict:
         """
@@ -288,8 +298,11 @@ class DatabaseManager:
         """
         db = self.db_connection
         probability = DetectionResult.phishing_probability
+        # "อันตราย" นับจากผลการจำแนกที่บันทึกไว้ตอนตรวจ ซึ่งตัดสินด้วยเกณฑ์ของภาษาและรุ่นโมเดลที่ใช้ตอนนั้นจริง
+        # เดิมเทียบความน่าจะเป็นกับ 0.5 ตายตัว จึงนับไม่ตรงกับที่ระบบตัดสินเมื่อเกณฑ์ของภาษาไม่ใช่ 0.5 (เช่น อังกฤษ 0.62)
+        # ระดับที่นับเป็นผลของโมเดลล้วน ไม่รวมการปรับจากการตรวจลิงก์และผู้ส่งที่เชื่อถือ ซึ่งไม่ได้บันทึกไว้
         level = case(
-            (probability >= settings.min_risk_threshold, "dangerous"),
+            (DetectionResult.classification == "phishing", "dangerous"),
             (probability >= settings.suspicious_threshold, "suspicious"),
             else_="safe",
         )

@@ -10,14 +10,27 @@ class Config {
     // ใช้ 127.0.0.1 แทน localhost: บน Windows การต่อผ่านชื่อ localhost อาจเสียเวลาลอง IPv6 (::1)
     // ก่อนถอยมาใช้ IPv4 ประมาณ 2 วินาทีต่อ request ซึ่งเกินเกณฑ์เรียลไทม์ของโครงงาน (ข้อ 1.4.2)
     API_ENDPOINT: "http://127.0.0.1:8000/api/v1/analyze",
-    MIN_RISK_THRESHOLD: 0.5,     // >= ค่านี้ = อันตราย (สีแดง)
-    SUSPICIOUS_THRESHOLD: 0.3,   // >= ค่านี้ = มีโอกาสเสี่ยง (สีเหลือง) และเริ่มไฮไลต์คำเสี่ยง
+    // ไม่มีเกณฑ์คะแนนในส่วนขยาย ระดับความเสี่ยงมาจากหลังบ้านเสมอ (risk_level) เพราะเกณฑ์ต่างกันตามภาษา
     REQUEST_TIMEOUT_MS: 10000,
     SCAN_ENABLED: true,
     UI_LANGUAGE: null,           // "th" | "en" | null (ตามภาษาของเบราว์เซอร์)
     PRIVACY_CONSENT: null,       // "accepted" | "rejected" | null (ยังไม่ได้เลือก)
+    PRIVACY_CONSENT_VERSION: null, // ฉบับของข้อตกลงที่ผู้ใช้ตอบไว้ ไม่ตรงกับ PrivacyConsent.VERSION = ถามใหม่
     TRUSTED_SENDERS: [],         // โดเมนผู้ส่งที่ผู้ใช้เชื่อถือ เก็บในเครื่องเท่านั้น (ดู TrustedSenders)
   });
+
+  /**
+   * ฉบับของข้อตกลงความเป็นส่วนตัว (ตรงกับเลขฉบับใน docs/privacy-policy.md)
+   * เปลี่ยนเลขเมื่อการใช้ข้อมูลเปลี่ยน ผู้ใช้ที่ตอบไว้กับฉบับเก่าจะถูกถามใหม่
+   * 2026-11-29: เพิ่มการตรวจลิงก์กับ Google Safe Browsing (decisions.md ข้อ 27)
+   */
+  static PRIVACY_POLICY_VERSION = "2026-11-29";
+
+  /** คำตอบเรื่องความยินยอมที่ยังใช้ได้: "accepted" | "rejected" | null (ยังไม่เคยตอบ หรือตอบไว้กับฉบับเก่า) */
+  static async currentConsent() {
+    const { PRIVACY_CONSENT, PRIVACY_CONSENT_VERSION } = await Config.getAll();
+    return PRIVACY_CONSENT_VERSION === Config.PRIVACY_POLICY_VERSION ? PRIVACY_CONSENT : null;
+  }
 
   /** getConfig(key): ดึงค่าการตั้งค่าตามคีย์ (ค่าที่ผู้ใช้บันทึกไว้ก่อน ไม่มีจึงใช้ค่าเริ่มต้น) */
   static async getConfig(key) {

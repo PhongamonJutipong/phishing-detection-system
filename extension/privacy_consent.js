@@ -3,12 +3,13 @@
  * ส่วนขยายจะเริ่มอ่านเนื้อหาอีเมลก็ต่อเมื่อผู้ใช้กด "อนุญาต" แล้วเท่านั้น
  */
 class PrivacyConsent {
-  /** คืนค่า true ถ้าผู้ใช้อนุญาต (ถามผู้ใช้ถ้ายังไม่เคยเลือก) */
+  /** คืนค่า true ถ้าผู้ใช้อนุญาต (ถามผู้ใช้ถ้ายังไม่เคยเลือก หรือเลือกไว้กับข้อตกลงฉบับเก่า) */
   static async ensure() {
-    const consent = await Config.getConfig("PRIVACY_CONSENT");
+    const consent = await Config.currentConsent();
     if (consent === "accepted") return true;
     if (consent === "rejected") return false;
     const accepted = await PrivacyConsent.prompt(await Config.resolveLanguage());
+    await Config.setConfig("PRIVACY_CONSENT_VERSION", Config.PRIVACY_POLICY_VERSION);
     await Config.setConfig("PRIVACY_CONSENT", accepted ? "accepted" : "rejected");
     return accepted;
   }

@@ -161,6 +161,44 @@ def test_retention_deadline_is_recorded_and_expired_rows_are_purged(client, monk
         assert db.query(DetectionResult).count() == 0
 
 
+def test_purge_all_expired_keeps_going_until_nothing_is_left(client):
+    """การลบตอนเริ่มระบบและการลบตามรอบต้องลบจนหมด ไม่ใช่แค่ชุดแรก"""
+    from datetime import datetime, timedelta, timezone
+
+    for i in range(5):
+        client.post("/api/v1/analyze", json=dict(EN_PHISHING, body_content=f"{EN_PHISHING['body_content']} ref {i}"))
+    with SessionLocal() as db:
+        for email in db.query(Email).all():
+            email.expires_at = datetime.now(timezone.utc) - timedelta(days=1)
+        db.commit()
+
+    with SessionLocal() as db:
+        assert DatabaseManager(db).purge_all_expired(batch_size=2) == {"deleted_emails": 5, "remaining": 0}
+        assert db.query(Email).count() == 0
+
+
+def test_stats_count_dangerous_from_the_recorded_classification(client):
+    """
+    เกณฑ์อันตรายแยกตามภาษา (เช่น อังกฤษ 0.62) คะแนน 0.55 ที่ระบบตัดสินว่าไม่ใช่ฟิชชิงตอนตรวจ
+    ต้องถูกนับเป็น "มีโอกาสเสี่ยง" ไม่ใช่ "อันตราย" เหมือนตอนเทียบกับ 0.5 ตายตัว
+    """
+    from decimal import Decimal
+
+    with SessionLocal() as db:
+        model = DetectionModel(model_name="naive_bayes_en", algorithm="Multinomial Naive Bayes")
+        db.add(model)
+        db.flush()
+        for i, (probability, classification) in enumerate(((0.55, "legitimate"), (0.9, "phishing"), (0.1, "legitimate"))):
+            email = Email(body_hash=f"stats-test-{i}")
+            db.add(email)
+            db.flush()
+            db.add(DetectionResult(phishing_probability=Decimal(str(probability)), classification=classification,
+                                   email_id=email.email_id, model_id=model.model_id))
+        db.commit()
+        stats = DatabaseManager(db).get_feedback_data()
+    assert stats["risk_levels"] == {"dangerous": 1, "suspicious": 1, "safe": 1}
+
+
 def test_unrecognised_text_is_not_reported_as_dangerous(client):
     """
     ข้อความที่ไม่มีคำใดอยู่ในคลังคำของโมเดลเลย ต้องไม่ถูกตัดสินว่าอันตราย

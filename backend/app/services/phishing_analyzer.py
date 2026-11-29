@@ -3,7 +3,7 @@ Class PhishingAnalyzer (แผนภาพคลาส รูปที่ 3.2, �
 
 ตัวกลางรับข้อมูลเจสันจากส่วนขยาย และควบคุมการทำงานของคลาสอื่นตาม UC-04:
   DatabaseManager.checkData -> NLPProcess (tokenize/removeStopWords/vectorize)
-  -> PhishingModel.predict (แยกภาษาไทย/อังกฤษ แล้วเลือกค่าความเสี่ยงสูงสุด)
+  -> PhishingModel.predict (เลือกโมเดลภาษาตาม LANGUAGE_ROUTING ค่าเริ่มต้นใช้โมเดลไทยเมื่อมีอักษรไทยถึงเกณฑ์)
   -> DatabaseManager.saveSecureLog -> generateResponse (เจสัน)
 """
 import re
@@ -16,6 +16,14 @@ from app.ml.model_registry import ModelRegistry
 from app.nlp.nlp_process import NLPProcess
 from app.schemas import EmailAnalyzeRequest, EmailAnalyzeResponse, HighlightTerm, Indicator
 from app.services.link_analyzer import LINK_CATEGORIES, analyze_links
+from app.services.safe_browsing import (
+    MATCH_CATEGORY,
+    SAFE_BROWSING_CATEGORIES,
+    UNAVAILABLE_CATEGORY,
+    SafeBrowsingClient,
+    SafeBrowsingMatch,
+    SafeBrowsingUnavailable,
+)
 
 # รูปแบบข้อความตามทฤษฎีการโน้มน้าวใจ (บทที่ 2.1.1) ใช้อธิบายเหตุผลของความเสี่ยงให้ผู้ใช้เข้าใจ
 PERSUASION_PATTERNS: dict[str, list[str]] = {
@@ -73,10 +81,18 @@ class ModelUnavailableError(RuntimeError):
 
 
 class PhishingAnalyzer:
-    def __init__(self, registry: ModelRegistry, db_manager: DatabaseManager | None, nlp: NLPProcess | None = None):
+    def __init__(
+        self,
+        registry: ModelRegistry,
+        db_manager: DatabaseManager | None,
+        nlp: NLPProcess | None = None,
+        url_checker: SafeBrowsingClient | None = None,
+    ):
         self.registry = registry
         self.db_manager = db_manager
         self.nlp = nlp or NLPProcess()
+        # None = ไม่ได้ตั้ง SAFE_BROWSING_API_KEY ระบบทำงานเหมือนก่อนมีการตรวจนี้ทุกประการ
+        self.url_checker = url_checker
 
     def process_request(self, email: EmailAnalyzeRequest) -> EmailAnalyzeResponse:
         start = time.perf_counter()
@@ -90,18 +106,16 @@ class PhishingAnalyzer:
         # NLP: tokenize -> removeStopWords
         tokens = self.nlp.remove_stop_words(self.nlp.tokenize(raw_text))
 
-        # เลือกโมเดลตามภาษาที่ปรากฏ แล้วคำนวณความเสี่ยงของแต่ละภาษา (UC-04 ข้อ 9)
-        ratios = self.nlp.script_ratios(raw_text)
-        candidates = [lang for lang in models if ratios.get(lang, 0.0) >= settings.min_language_ratio]
-        if not candidates:
-            dominant = "th" if ratios["th"] > ratios["en"] else "en"
-            candidates = [dominant] if dominant in models else list(models)
+        # เลือกโมเดลตามภาษาที่ปรากฏ แล้วคำนวณความเสี่ยง (UC-04 ข้อ 9)
+        candidates = self._language_candidates(self.nlp.script_ratios(raw_text), models)
 
         per_language = {}
         for lang in candidates:
             model = models[lang]
             vector = self.nlp.vectorize(tokens, model.vectorizer)
             per_language[lang] = (model, vector, model.predict(vector))
+            if settings.language_routing == "thai_first" and vector.nnz > 0:
+                break  # ใช้โมเดลแรกที่อ่านเนื้อหาได้ โมเดลถัดไปมีไว้สำรองเมื่ออ่านไม่ออกเลยเท่านั้น
         # โมเดลที่ไม่รู้จักคำใดในอีเมลเลย (เวกเตอร์ว่าง) จะให้แค่ค่า prior ของคลาส — ไม่นำมาเทียบ
         known = {lang: v for lang, v in per_language.items() if v[1].nnz > 0}
         has_known_terms = bool(known)
@@ -125,7 +139,12 @@ class PhishingAnalyzer:
         is_phishing = probability >= threshold
         classification = "phishing" if is_phishing else "legitimate"
 
-        suspicious_keywords = self._keywords_for_highlight(best_prediction["suspicious_terms"])
+        # คะแนนจากโมเดลต่ำกว่าเกณฑ์สีเหลือง = โมเดลไม่ได้มองว่าเนื้อหาเสี่ยง จึงไม่ไฮไลต์คำจากโมเดล
+        # ถ้าอีเมลถูกเตือนเพราะลิงก์อย่างเดียว การไฮไลต์คำจะทำให้เข้าใจผิดว่าเนื้อหาเป็นปัญหา
+        suspicious_keywords = (
+            self._keywords_for_highlight(best_prediction["suspicious_terms"])
+            if probability >= settings.suspicious_threshold else []
+        )
         indicators = self._find_indicators(raw_text)
         if not has_known_terms:
             # บอกผู้ใช้ตรง ๆ ว่าผลนี้ไม่ได้มาจากการวิเคราะห์เนื้อหา จะได้ไม่เข้าใจว่าระบบยืนยันว่าปลอดภัย
@@ -134,8 +153,17 @@ class PhishingAnalyzer:
         # ตรวจลิงก์: เพิ่มระดับเตือนได้อย่างเดียว ไม่แตะ probability และ is_phishing ซึ่งเป็นผลของโมเดล
         # (ค่าที่บันทึกลงฐานข้อมูลและใช้วัดผลตามบทที่ 3 จึงยังเป็นผลของ Naive Bayes ล้วน)
         link_report = analyze_links(email.sender, raw_text, [(l.text, l.href) for l in email.links])
+
+        # ลิงก์ที่ Google Safe Browsing รายงานว่าเป็นฟิชชิงหรือมัลแวร์: ขึ้น "อันตราย" ทันที (decisions.md ข้อ 27)
+        # เป็นทางเดียวของการตรวจลิงก์ที่ยกถึง "อันตราย" เพราะเป็นรายการที่มีคนยืนยันแล้ว ไม่ใช่การเดาจากรูปแบบ
+        # ใส่ไว้ในสัญญาณของลิงก์ ผู้ส่งที่เชื่อถือจึงลดระดับฉบับนี้ไม่ได้ (links_stay_on_sender_domain เป็นเท็จ)
+        reputation = self._check_reputation(link_report.urls)
+        if reputation:
+            link_report.indicators.insert(0, {"category": MATCH_CATEGORY, "phrases": sorted({m.host for m in reputation})[:5]})
         indicators.extend(link_report.indicators)
-        if link_report.escalate and level == "safe":
+        if reputation:
+            level = "dangerous"
+        elif link_report.escalate and level == "safe":
             level = "suspicious"
 
         # ผู้ส่งที่ผู้ใช้ระบุเองว่าเชื่อถือ: ลดเป็น "ปลอดภัย" ได้ก็ต่อเมื่อลิงก์ทุกอันอยู่ในโดเมนของผู้ส่ง
@@ -149,14 +177,21 @@ class PhishingAnalyzer:
                 indicators.insert(0, {"category": "trusted_sender", "phrases": [link_report.sender_domain]})
             else:
                 foreign = sorted({d for d in link_report.link_domains if d != link_report.sender_domain})
+                if reputation:  # ลิงก์อันตรายอาจอยู่ในโดเมนของผู้ส่งเอง (เว็บของผู้ส่งถูกเจาะ)
+                    foreign = sorted({m.host for m in reputation})
                 indicators.insert(0, {"category": "trusted_sender_not_applied", "phrases": foreign[:5]})
+        if reputation is None and self.url_checker is not None and link_report.urls:
+            # บอกผู้ใช้ว่าผลนี้ไม่รวมการตรวจกับ Google ไม่ใช่ปล่อยให้เข้าใจว่าตรวจแล้วไม่พบ
+            indicators.append({"category": UNAVAILABLE_CATEGORY, "phrases": []})
         highlights = self._build_highlights(suspicious_keywords, indicators)
 
         result_id = self._save_log(email, tokens, language, probability, classification, best_model, best_vector)
 
         elapsed_ms = (time.perf_counter() - start) * 1000
+        # ไม่เขียนลิงก์ลง log บันทึกแค่ผลของการตรวจกับ Safe Browsing
+        safe_browsing = "off" if self.url_checker is None else "fail" if reputation is None else len(reputation)
         logger.log_info(
-            f"analyze: lang={language} p={probability:.4f} level={level} time={elapsed_ms:.1f}ms"
+            f"analyze: lang={language} p={probability:.4f} level={level} sb={safe_browsing} time={elapsed_ms:.1f}ms"
         )
         return self.generate_response({
             "result_id": result_id,
@@ -196,16 +231,55 @@ class PhishingAnalyzer:
 
     # ---------- helpers ----------
     @staticmethod
+    def _language_candidates(ratios: dict[str, float], models: dict) -> list[str]:
+        """
+        โมเดลภาษาที่จะใช้ตัดสินอีเมล เรียงตามลำดับที่ลอง
+
+        thai_first (ค่าเริ่มต้น decisions.md ข้อ 25): มีอักษรไทยถึง min_language_ratio ใช้โมเดลไทย ไม่งั้นใช้โมเดลอังกฤษ
+          ตรงกับวิธีแบ่งข้อมูลตอนเทรน (detect_language) โมเดลอังกฤษไม่เคยเห็นข้อความไทยเลย การให้มันตัดสินอีเมลไทย
+          ที่มีอักษรละตินปนทำให้อีเมลไทยปกติถูกตัดสินผิด 14 จาก 33 ฉบับ (thai_first เหลือ 4) โดย recall ไม่ลด
+          โมเดลอีกภาษาเป็นตัวสำรองเมื่อโมเดลแรกไม่รู้จักคำใดเลย
+        max (UC-04 ข้อ 9–11 เดิม): ทุกภาษาที่มีอักษรถึงเกณฑ์ แล้วเลือกคะแนนสูงสุด
+        """
+        if settings.language_routing == "max":
+            candidates = [lang for lang in models if ratios.get(lang, 0.0) >= settings.min_language_ratio]
+            if not candidates:
+                dominant = "th" if ratios["th"] > ratios["en"] else "en"
+                candidates = [dominant] if dominant in models else list(models)
+            return candidates
+        preferred = "th" if ratios.get("th", 0.0) >= settings.min_language_ratio else "en"
+        fallback = [lang for lang in models if lang != preferred]
+        return ([preferred] if preferred in models else []) + fallback
+
+    def _check_reputation(self, urls: list[str]) -> list[SafeBrowsingMatch] | None:
+        """ลิงก์ที่ Google รายงาน ([] = ตรวจแล้วไม่พบหรือไม่มีลิงก์, None = ปิดอยู่หรือตรวจไม่สำเร็จ)"""
+        if self.url_checker is None:
+            return None
+        if not urls:
+            return []
+        try:
+            return self.url_checker.check(urls)
+        except SafeBrowsingUnavailable as exc:
+            logger.log_error(f"ตรวจลิงก์กับ Google Safe Browsing ไม่สำเร็จ: {exc}")
+            return None
+
+    @staticmethod
     def _keywords_for_highlight(terms: list[tuple[str, float]]) -> list[tuple[str, float]]:
-        """แยก n-gram เป็นคำเดี่ยวเพื่อไฮไลต์ได้ในหน้าอีเมล และตัด token พิเศษออก"""
+        """
+        แยก n-gram เป็นคำเดี่ยวเพื่อไฮไลต์ได้ในหน้าอีเมล ตัด token พิเศษและตัวเลขล้วน (เช่น เลขท้ายบัตร)
+        เก็บเฉพาะคำที่น้ำหนักอย่างน้อย highlight_min_ratio เท่าของคำที่หนักที่สุด ไม่เกิน max_highlight_terms คำ
+        """
         seen: dict[str, float] = {}
         for term, weight in terms:
             for word in term.split():
-                if word in _NON_HIGHLIGHT_TOKENS or len(word) < 2:
+                if word in _NON_HIGHLIGHT_TOKENS or len(word) < 2 or word.isdigit():
                     continue
                 seen[word] = max(seen.get(word, 0.0), weight)
         ranked = sorted(seen.items(), key=lambda kv: -kv[1])
-        return ranked[: settings.max_highlight_terms]
+        if not ranked:
+            return []
+        floor = ranked[0][1] * settings.highlight_min_ratio
+        return [(word, weight) for word, weight in ranked if weight >= floor][: settings.max_highlight_terms]
 
     @staticmethod
     def _find_indicators(raw_text: str) -> list[dict]:
@@ -226,7 +300,7 @@ class PhishingAnalyzer:
         highlights = [{"phrase": word, "reason": "model_keyword", "weight": round(w, 4)} for word, w in keywords]
         for indicator in indicators:
             # สัญญาณจากลิงก์เป็นชื่อโดเมนปลายทาง ซึ่งมักไม่ปรากฏเป็นข้อความในอีเมล จึงไม่นำไปไฮไลต์
-            if indicator["category"] in LINK_CATEGORIES:
+            if indicator["category"] in LINK_CATEGORIES or indicator["category"] in SAFE_BROWSING_CATEGORIES:
                 continue
             for phrase in indicator["phrases"]:
                 highlights.append({"phrase": phrase, "reason": indicator["category"], "weight": 0.0})

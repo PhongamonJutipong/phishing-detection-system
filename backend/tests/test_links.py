@@ -121,6 +121,9 @@ def test_link_signal_raises_safe_to_suspicious_without_touching_model_output(cli
     assert {"link_text_mismatch", "ip_address_link"} <= found
     # ชื่อโดเมนปลายทางไม่ได้อยู่ในข้อความอีเมล จึงต้องไม่ถูกส่งไปไฮไลต์
     assert not [h for h in res["highlights"] if h["reason"] in link_analyzer.LINK_CATEGORIES]
+    # ถูกเตือนเพราะลิงก์อย่างเดียว โมเดลไม่ได้มองว่าเนื้อหาเสี่ยง จึงต้องไม่ไฮไลต์คำจากโมเดล
+    assert res["suspicious_keywords"] == []
+    assert not [h for h in res["highlights"] if h["reason"] == "model_keyword"]
 
 
 def test_matching_links_never_lower_the_risk(client):

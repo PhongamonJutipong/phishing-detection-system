@@ -75,3 +75,15 @@ def test_analyzer_highlights_skip_special_tokens():
     words = [w for w, _ in keywords]
     assert "url" not in words
     assert words[:2] == ["click", "verify"]
+
+
+def test_highlights_keep_only_strong_words_and_skip_numbers(monkeypatch):
+    """คำน้ำหนักต่ำ (เช่น if) กับตัวเลขล้วน (เช่น เลขท้ายบัตร) ไม่ช่วยอธิบาย และทำให้หน้าอีเมลดูเพี้ยน"""
+    monkeypatch.setattr(settings, "highlight_min_ratio", 0.5)
+    monkeypatch.setattr(settings, "max_highlight_terms", 5)
+    terms = [("verify account", 1.0), ("4210", 0.9), ("password", 0.6), ("if", 0.1)]
+    assert [w for w, _ in PhishingAnalyzer._keywords_for_highlight(terms)] == ["verify", "account", "password"]
+
+    monkeypatch.setattr(settings, "max_highlight_terms", 2)
+    assert [w for w, _ in PhishingAnalyzer._keywords_for_highlight(terms)] == ["verify", "account"]
+    assert PhishingAnalyzer._keywords_for_highlight([]) == []

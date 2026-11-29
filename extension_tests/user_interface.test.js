@@ -37,8 +37,18 @@ test("badge says the sender is trusted instead of showing a bare high score in g
   await show(env, result({ risk_level: "safe", indicators: [{ category: "trusted_sender", phrases: ["examplebank.com"] }] }));
   const badge = env.window.document.querySelector(".pd-badge");
   assert.ok(badge.className.includes("pd-level-safe"));
-  assert.match(badge.textContent, /trust|เชื่อถือ/i);
-  assert.match(badge.textContent, /90\.00/);
+  assert.match(badge.querySelector(".pd-badge-level").textContent, /trust|เชื่อถือ/i);
+  assert.match(badge.querySelector(".pd-badge-score").textContent, /\b90%/);
+});
+
+test("badge leads with the risk level and shows a rounded score capped at 99", async () => {
+  const env = loadExtension({ html: BODY });
+  await show(env, result({ risk_percentage: 99.99 }));
+  const badge = env.window.document.querySelector(".pd-badge");
+  assert.match(badge.querySelector(".pd-badge-level").textContent, /Dangerous|อันตราย/);
+  const score = badge.querySelector(".pd-badge-score").textContent;
+  assert.match(score, /\b99%/);
+  assert.doesNotMatch(score, /99\.99|100%/);
 });
 
 test("trust button stores the domain and re-scans", async () => {

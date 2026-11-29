@@ -36,7 +36,8 @@ FastAPI + PostgreSQL (`backend/`) และส่วนขยาย Chrome (`ext
 
 ถ้าวันหนึ่งจะเพิ่มระบบบัญชีผู้ใช้กลับมา **ห้ามผูกผลการตรวจอีเมลกับตัวผู้ใช้** (จะรู้ว่าใครได้อีเมลแบบไหน)
 และห้ามเก็บอีเมลหรือ token เป็นข้อความธรรมดา ถ้าแก้เนื้อหานโยบายความเป็นส่วนตัว
-ต้องเปลี่ยนเลขฉบับและวันที่ทั้งส่วนไทยและอังกฤษใน `docs/privacy-policy.md` (ตอนนี้เลขฉบับอยู่ที่นั่นที่เดียว)
+ต้องเปลี่ยนเลขฉบับและวันที่ทั้งส่วนไทยและอังกฤษใน `docs/privacy-policy.md` และ `Config.PRIVACY_POLICY_VERSION`
+ใน `extension/config.js` ให้ตรงกัน (ส่วนขยายถามความยินยอมใหม่เมื่อเลขนี้เปลี่ยน) ฉบับปัจจุบัน `2026-11-29`
 
 ---
 
@@ -49,20 +50,38 @@ FastAPI + PostgreSQL (`backend/`) และส่วนขยาย Chrome (`ext
 | recall | 0.9487 | 1.0000 |
 | **ทดสอบข้ามแหล่ง** | — | **0.84 – 0.95** |
 
-**CV ฝั่งไทย 0.99 สูงเกินจริง ห้ามรายงานลำพัง** ข้อมูลไทยทั้ง 2,508 ฉบับเป็นข้อมูลสังเคราะห์
-และ `tu_scam_dataset` (2,182 ฉบับ) สร้างจากแม่แบบซ้ำ ๆ โมเดลจึงจำแม่แบบได้
-ตัวเลขที่ใช้รายงานได้คือ**ทดสอบข้ามแหล่ง** (กันไว้ทีละแหล่ง เทรนด้วยที่เหลือ)
-อยู่ที่ `ml/results/cross_source_th.csv` ดู [docs/decisions.md](docs/decisions.md) ข้อ 9
-ข้อมูลไทยจริงยังเป็นช่องว่างที่ใหญ่ที่สุดของโครงงาน
+**ตารางข้างบนเป็นของโมเดลก่อน 2026-11-24 ล้าสมัยแล้ว ห้ามรายงาน** คอลัมน์อังกฤษมี `spam_and_ham_classification.csv`
+ที่ป้ายกลับด้านปนอยู่ราว 10,000 ฉบับ (decisions.md ข้อ 22) ใช้ตารางด้านล่างแทน
 
-ตารางเทียบ 5 อัลกอริทึมตามบทที่ 3.3.3 อยู่ที่ `ml/results/algorithm_comparison_{en,th}.csv`
+**โมเดลหลัก: ชุดสาธารณะ ไม่รวม `spam_and_ham` (เทรน 2026-11-28 ข้อ 21–22)** เก็บที่ `Desktop/models/full-no-spamham-2026-11-28/`
 
-เทสต์ปัจจุบัน **pytest 100 ข้อ + ส่วนขยาย 20 ข้อ** (`cd extension_tests && npm test`) ต้องผ่านทั้งหมดก่อน commit
+| | อังกฤษ | ไทย |
+|---|---|---|
+| ข้อมูลเทรน / ทดสอบ | 74,684 / 18,671 | 4,339 / 1,085 |
+| 5-fold CV accuracy | 0.9870 ± 0.0007 | 0.9974 ± 0.0014 (สูงเกินจริง ห้ามรายงานลำพัง) |
+| precision / recall ชุดทดสอบ (ที่เกณฑ์อันตราย) | 0.990 / 0.973 | 0.987 / 0.998 |
+| เกณฑ์อันตราย (`decision_threshold`) | 0.62 | 0.43 |
+| **ทดสอบข้ามแหล่ง** | Nazario (ฟิชชิงจริง) **0.51** / CEAS 0.91 / Enron 0.98 / texts.json 0.96 เท่าข้อ 17 ทุกตัว | `tu_scam` **0.85** / ชุดของโครงงาน 0.94 |
+| ชุดแยกยาก: ปกติขึ้นแดง / จับฟิชชิง | 8/12 / 8/8 | 0/12 / 7/8 |
+| **อีเมลจริง: ปกติขึ้นแดง** (ข้อ 20 กติกา `thai_first`) | **16/39** | **4/33** (กติกา `max` เดิม 14/33) |
 
-ตัวเลขในตารางข้างบนมาจากโมเดลชุดเต็มบนเครื่องของผู้ใช้ **ก่อน** 2026-11-24 ซึ่งยังไม่มีข้อมูลแยกยาก 48 ฉบับ
-(ข้อ 16) ชุดอังกฤษใหม่ 5 แหล่ง (ข้อ 17) และการตัดซ้ำหลังทำความสะอาด **ยังไม่ได้เทรนโมเดลชุดเต็มใหม่**
-เทรนแล้วต้องวัดใหม่ทั้งหมด: CV, `evaluation/cross_source.py` ทั้งสองภาษา และ `evaluation/hard_case_eval.py`
-**ทดสอบข้ามแหล่งฝั่งอังกฤษต้องรายงานคู่กับ CV เสมอ** ฟิชชิงจริง (Nazario) ที่ไม่เคยเห็นจับได้แค่ 0.51 (ข้อ 17)
+**CV สูงเกินจริงทั้งสองภาษา ต้องรายงานคู่กับทดสอบข้ามแหล่งและอีเมลจริงเสมอ** ข้อมูลไทยทั้งหมดไม่ใช่อีเมลจริง
+(`tu_scam_dataset` สร้างจากแม่แบบซ้ำ ๆ, ข้อมูลที่สร้าง และข้อความเขียนมือ) ฝั่งอังกฤษจับฟิชชิงจริงที่ไม่เคยเห็นได้แค่ราวครึ่ง
+และยังไม่มีฟิชชิงจริงในชุดทดสอบจากอีเมลจริงเลย ผลข้ามแหล่งอยู่ที่ `ml/results/cross_source_{en,th}.csv`
+
+**โมเดลหลักในเล่มคือโมเดลชุดสาธารณะนี้** ผู้ใช้อนุมัติแล้ว (decisions.md ข้อ 26) ทำซ้ำได้และเผยแพร่ได้
+
+**ระบบในเครื่องของผู้ใช้ใช้โมเดลที่เพิ่มอีเมลจริง (ข้อ 24) ไม่ใช่โมเดลหลัก** อีเมลจริงขึ้นแดงผิด อังกฤษ 9/39 ไทย 0/33
+โมเดลนี้มีคำจากอีเมลส่วนตัว **ห้ามเผยแพร่** และใช้ได้แค่เป็นผลทดลองเสริมในเล่ม (ข้อมูลเทรนกับทดสอบมาจากกล่องจดหมายเดียวกัน)
+
+**กติกาเลือกโมเดลภาษาค่าเริ่มต้นคือ `thai_first`** (`LANGUAGE_ROUTING` ข้อ 25 ผู้ใช้อนุมัติ 2026-11-29) มีอักษรไทยถึง 15%
+ใช้โมเดลไทย ไม่งั้นใช้โมเดลอังกฤษ แบบเดิมตาม UC-04 ข้อ 9–11 (`max` ส่งให้ทุกภาษาแล้วเลือกคะแนนสูงสุด) ทำให้อีเมลไทยปกติ
+ถูกตัดสินผิดเพิ่มมาก **วัดผลภาษาไทยต้องบอกเสมอว่าใช้กติกาไหน** และต้องแก้ UC-04 ในเล่มให้ตรง
+
+ตารางเทียบ 5 อัลกอริทึมตามบทที่ 3.3.3 อยู่ที่ `ml/results/algorithm_comparison_{en,th}.csv` (ชุดสาธารณะ ข้อ 25)
+วัดกับอีเมลจริงแล้ว ไม่มีอัลกอริทึมใดดีกว่า Naive Bayes ตามเกณฑ์ที่ตั้งไว้ก่อน (ข้อ 25)
+
+เทสต์ปัจจุบัน **pytest 178 ข้อ + ส่วนขยาย 25 ข้อ** (`cd extension_tests && npm test`) ต้องผ่านทั้งหมดก่อน commit
 
 ---
 
@@ -102,6 +121,7 @@ FastAPI + PostgreSQL (`backend/`) และส่วนขยาย Chrome (`ext
 ที่เตรียมไว้ตอนโหลดแทน (ผลวัดอยู่ใน [docs/decisions.md](docs/decisions.md) ข้อ 13)
 
 **ตัวตรวจลิงก์ (`link_analyzer.py`) ห้ามลดระดับความเสี่ยง** ยกได้แค่ "ปลอดภัย" เป็น "มีโอกาสเสี่ยง"
+ข้อยกเว้นเดียวที่ยกถึง "อันตราย" คือลิงก์ที่ Google Safe Browsing ยืนยัน (`safe_browsing.py` ข้อ 27 ผู้ใช้อนุมัติ 2026-11-29)
 และห้ามแตะ `risk_score`/`is_phishing` ลิงก์ที่ตรงกับโดเมนผู้ส่งไม่ได้แปลว่าปลอดภัย
 เพราะโดเมนหน้าตาคล้ายของจริงทำแบบนั้นได้เสมอ (decisions.md ข้อ 16)
 **ทางเดียวที่ลดระดับได้คือผู้ส่งที่ผู้ใช้เชื่อถือ** และต้องลิงก์ทุกอันอยู่ในโดเมนของผู้ส่งเท่านั้น (ข้อ 18)
@@ -128,6 +148,15 @@ cmd แทนค่าก่อนแยกบล็อก แล้วล้ม
 **ทดสอบ API ด้วยข้อความไทยผ่าน `curl` ใน bash ไม่ได้** shell ทำ encoding เพี้ยน
 จนภาษาไทยถูกตรวจเป็น `en` ให้ยิงผ่าน Python + `json.dumps(...).encode('utf-8')` แทน
 
+**ห้ามใส่ `spam_and_ham_classification.csv` ในการเทรน** ป้ายกลับด้าน (decisions.md ข้อ 22) CV จับไม่ได้แต่ทดสอบข้ามแหล่งจับได้
+เพิ่มชุดข้อมูลใหม่เมื่อไรต้องรัน `evaluation/cross_source.py` ก่อนใช้เสมอ แหล่งที่ได้ accuracy ต่ำกว่า 0.5 มาก แปลว่าป้ายน่าจะกลับด้าน
+
+**โมเดลที่เทรนด้วย `label_train.xlsx` เป็นของส่วนตัว** คลังคำมีคำจากอีเมลของผู้ใช้ ห้ามขึ้น git ห้ามแจกไฟล์
+ห้ามวางในส่วนขยาย และห้ามใช้กับระบบที่คนอื่นใช้ (decisions.md ข้อ 24)
+
+**Git Bash แปลง path ที่ขึ้นต้นด้วย `/` เป็น path ของ Windows** คำสั่ง `docker run -v ...:/src` หรือ `-w /tmp`
+จาก Git Bash ต้องใส่ `MSYS_NO_PATHCONV=1` นำหน้า ไม่งั้นได้ `Cwd must be an absolute path` หรือ mount ผิดที่
+
 ---
 
 ## โครงสร้างและคำสั่ง
@@ -140,38 +169,80 @@ backend/app/            แพ็กเกจ `app` — FastAPI (API อย่�
 extension/              Chrome Extension MV3 — ช่องทางใช้งานเดียวของผู้ใช้
 extension_tests/        เทสต์ส่วนขยาย (node --test + jsdom) แยกไว้ไม่ให้ติดไปกับไฟล์ที่ส่งขึ้น Web Store
 evaluation/             วัดผล: hard_case_eval.py (ผลบวกลวง) cross_source.py (ข้ามแหล่ง) benchmark_latency.py
+                        real_email_eval.py (ชุดทดสอบจากอีเมลจริง ดูหัวข้ออีเมลจริงของผู้ใช้)
 ```
 
 ```bash
 pip install -e ".[ml,dev]"          # ติดตั้งครบสำหรับพัฒนา
-python -m pytest                    # 100 ข้อ ต้องผ่านหมด
-cd extension_tests && npm ci && npm test   # 20 ข้อ (ต้องมี Node.js 20+)
+python -m pytest                    # 178 ข้อ ต้องผ่านหมด
+cd extension_tests && npm ci && npm test   # 25 ข้อ (ต้องมี Node.js 20+)
 scripts\train.bat                   # เทรนใหม่จากข้อมูลที่ preprocess ไว้แล้ว แสดงความคืบหน้า + เก็บ log
 docker compose up -d --build        # ทั้งระบบ
 ```
 
-preprocess ใหม่ (เช่นเพิ่มชุดข้อมูล) ต้องชี้โฟลเดอร์ชุดข้อมูลภายนอกด้วยเสมอ
-**ไม่งั้น `ml/data/processed` จะถูกเขียนทับด้วยชุดจำลองเล็ก ๆ และข้อมูลอังกฤษ 49,000 ฉบับหายหมด**
+preprocess ใหม่ (เช่นเพิ่มชุดข้อมูล) ต้องชี้ไฟล์ชุดข้อมูลภายนอกด้วยเสมอ
+**ไม่งั้น `ml/data/processed` จะถูกเขียนทับด้วยชุดจำลองเล็ก ๆ และข้อมูลอังกฤษ 93,000 ฉบับหายหมด**
+
+ที่มา จำนวนแถว และ SHA-256 ของทุกไฟล์อยู่ใน [docs/datasets.md](docs/datasets.md) ข้อมูลบนเครื่องเก่าถูกลบไปแล้ว (2026-11-28)
+ไฟล์ทั้งหมดโหลดใหม่ไว้ที่ `C:/Users/Noxivelle/Desktop/project/dataSoruce/` (สะกดแบบนี้) ยกเว้นข้อมูลที่สร้างอยู่ที่
+`C:/Users/Noxivelle/Desktop/datasets/thai_generated/` คำสั่งเทรนโมเดลหลัก (ชุดสาธารณะ **ไม่มี `spam_and_ham`**)
 
 ```bat
-scripts\train.bat --extra-dir "C:/Users/Noxivelle/Desktop/project+doc/phishing email data public" --extra-file ^
-  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/archive/Enron.csv" ^
-  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/archive/Ling.csv" ^
-  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/archive/SpamAssasin.csv" ^
-  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/archive/Nazario.csv" ^
-  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/archive/Nigerian_Fraud.csv" ^
-  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/phishing-dataset/texts.json" ^
-  "C:/Users/Noxivelle/Desktop/New folder (2)/dataset/thai_generated/thai_generated_v1_3000.csv"
+scripts\train.bat --extra-file ^
+  "C:/Users/Noxivelle/Desktop/project/dataSoruce/tu_scam_dataset.csv.xlsx" ^
+  "C:/Users/Noxivelle/Desktop/project/dataSoruce/CEAS_08.csv" ^
+  "C:/Users/Noxivelle/Desktop/project/dataSoruce/Enron.csv" ^
+  "C:/Users/Noxivelle/Desktop/project/dataSoruce/Ling.csv" ^
+  "C:/Users/Noxivelle/Desktop/project/dataSoruce/SpamAssasin.csv" ^
+  "C:/Users/Noxivelle/Desktop/project/dataSoruce/Nazario.csv" ^
+  "C:/Users/Noxivelle/Desktop/project/dataSoruce/Nigerian_Fraud.csv" ^
+  "C:/Users/Noxivelle/Desktop/project/dataSoruce/texts.json" ^
+  "C:/Users/Noxivelle/Desktop/datasets/thai_generated/thai_generated_v1_3000.csv"
 ```
+
+ถ้าเติม `"C:/Users/Noxivelle/Desktop/real-email-data/label_train.xlsx"` จะได้โมเดลส่วนตัวของข้อ 24 (ห้ามเผยแพร่)
+**ห้ามใส่ `label_test.xlsx` เด็ดขาด**
+
+`.venv` (Python 3.11.9) ติดตั้งแล้ว 2026-11-29 `train.bat` และ pytest รันในเครื่องได้ ถ้าจะเทรนแบบไม่แตะ `ml/data/processed`
+กับ `backend/ml_model` ของเครื่อง ให้เทรนใน container: คัดลอก repo เข้า container (ไม่เอา `.git`, `backend/.env`)
+ติดตั้ง `.[ml,dev]` รัน `preprocess.py`/`train.py` แล้วคัดลอกเฉพาะ `backend/ml_model/<ภาษา>` ออกมา
+ได้จำนวนต่อแหล่งตรงกับข้อ 17 แปลว่าเป็นชุดเวอร์ชันเดิม (อังกฤษรวม 93,294 ก่อนเติม `tu_scam` ที่เป็นอังกฤษ 61 ฉบับ)
 
 **อีเมลไทยจำลองใช้ไฟล์ 3,000 ฉบับ ไม่ใช่ `thai_generated_v1.csv` (46,647 ฉบับ)** วัดแล้วเกิน 3,000 ผลไม่ดีขึ้น
 และจะท่วมข้อมูลไทยชุดอื่น (decisions.md ข้อ 19) ข้อมูลที่สร้างห้ามใช้เป็นชุดทดสอบ และห้ามรายงานผลที่วัดจากมัน
 ถ้าแก้ `ml/generate_thai_synthetic.py` ต้องวัดใหม่ทั้ง learning curve และการกันไว้ทั้งหัวข้อ ไม่ใช่ดูแค่ CV
 (CV ภายในข้อมูลที่สร้างได้ 1.0000 เสมอ ไม่มีความหมาย)
 
-อย่าชี้ `--extra-dir` ไปที่ `dataset/phishing-dataset/` (มี `webs.json` 454 MB ที่เป็น HTML)
-และไม่ต้องใส่ `archive/CEAS_08.csv` กับ `archive/phishing_email.csv` (ซ้ำกับของเดิม, ไฟล์รวม) ดู decisions.md ข้อ 17
-เครื่องพัฒนาตอนนี้มีแค่โฟลเดอร์ `dataset/` โฟลเดอร์ `project+doc/...` อยู่อีกเครื่อง
+อย่าชี้ `--extra-dir` ไปที่ `phishing-dataset/` (มี `webs.json` 454 MB ที่เป็น HTML) และไม่ต้องใส่ `archive/phishing_email.csv` (ไฟล์รวม)
+**ตอนนี้ต้องใส่ `archive/CEAS_08.csv`** เดิมไม่ใส่เพราะชุดเดิม (`project+doc/...`) มี CEAS อยู่แล้ว แต่โฟลเดอร์นั้นถูกลบไปพร้อมเครื่องเก่า
+
+---
+
+## อีเมลจริงของผู้ใช้ (ชุดทดสอบจากอีเมลจริง)
+
+เริ่ม 2026-11-28 ดู [docs/decisions.md](docs/decisions.md) ข้อ 20 ไฟล์ทั้งหมดอยู่นอก repo และ**ห้ามคัดลอกเข้ามา** (เป็นอีเมลส่วนตัว)
+
+| ที่อยู่ | คือ |
+|---|---|
+| `C:/Users/Noxivelle/Desktop/project/emailSource/` | ไฟล์ .mbox จาก Google Takeout (บัญชีภาษาไทย ชื่อป้ายของ Gmail เป็นไทย) |
+| `C:/Users/Noxivelle/Desktop/real-email-data/label_test.xlsx` | **ชุดทดสอบ ห้ามนำไปเทรนเด็ดขาด** |
+| `C:/Users/Noxivelle/Desktop/real-email-data/label_train.xlsx` | ข้อมูลเทรน ใช้กับ `preprocess.py --extra-file` ได้หลังติดป้าย |
+
+- สร้างด้วย `ml/mbox_to_label_sheet.py` **เพิ่มอีเมลชุดใหม่ต้องใส่ `--update` เสมอ** ไม่งั้นป้ายที่ผู้ใช้ติดด้วยมือหายหมด
+  (`--force` เขียนทับทั้งไฟล์) วัดผลด้วย `evaluation/real_email_eval.py`
+- **ห้ามวางไฟล์เหล่านี้ใน `ml/data/raw/`** `preprocess.py` อ่านทุกไฟล์ในนั้นไปเทรนอัตโนมัติ ชุดทดสอบจะรั่วเข้าข้อมูลเทรน
+- **ห้ามเปิดอ่านเนื้อหาอีเมลของผู้ใช้** (Read, cat, หรือพิมพ์คอลัมน์ subject / body / sender / links) สัญญากับผู้ใช้ไว้ว่า
+  สคริปต์พิมพ์แค่จำนวนกับ id ถ้าต้องดูรายฉบับ ให้ผู้ใช้ค้น id ในไฟล์ Excel เอง หรือขออนุญาตก่อน
+- ป้าย `ad` = โฆษณาขยะที่ไม่ได้หลอกเอาข้อมูล ไม่นับตอนวัดผล ส่วนโปรโมชันจากร้านที่ผู้ใช้ใช้บริการจริงคือ `legit`
+- `mbox_to_label_sheet.py` ใช้แค่ไลบรารีมาตรฐาน ส่วน `real_email_eval.py` ต้องใช้ environment ของ backend
+  รันด้วย `.venv\Scripts\python.exe` ได้ (ตั้ง `MODEL_DIR` เป็นโฟลเดอร์โมเดล) หรือผ่าน image ของ backend ตามคำสั่งข้างล่าง
+  (ถ้ารันจาก Git Bash ต้องใส่ `MSYS_NO_PATHCONV=1` นำหน้า)
+
+```bash
+docker run --rm --entrypoint python -w /tmp -e MODEL_DIR=/src/backend/ml_model -e LOG_LEVEL=WARNING -e LOG_FILE=/tmp/eval.log \
+  -v "C:/Users/Noxivelle/Desktop/project/phishing-detection-system:/src:ro" -v "C:/Users/Noxivelle/Desktop/real-email-data:/data:ro" \
+  phishing-detection-system-backend /src/evaluation/real_email_eval.py /data/label_test.xlsx --details
+```
 
 ---
 
@@ -181,26 +252,40 @@ scripts\train.bat --extra-dir "C:/Users/Noxivelle/Desktop/project+doc/phishing e
 - **รายงานตามจริง** ถ้าทดสอบไม่ได้ให้บอกว่าทดสอบไม่ได้ อย่าอ้างว่าผ่าน
 - **แก้เฉพาะที่เกี่ยวข้องกับคำขอ** ไม่ปรับปรุงโค้ดข้างเคียงที่ไม่ได้สั่ง
 - **commit และ push เมื่อผู้ใช้สั่งเท่านั้น** ก่อน commit ให้สแกนหาความลับและไฟล์ใหญ่เสมอ
+- **ห้ามอ่าน `backend/.env`** (ผู้ใช้สั่ง 2026-11-29) ไฟล์นี้มีความลับทั้งหมด (`ENCRYPTION_KEY`, `HASH_PEPPER`, `ADMIN_TOKEN`,
+  `SAFE_BROWSING_API_KEY`) บังคับไว้ด้วย deny rule กับ hook ใน `.claude/settings.json` (`.claude/hooks/block_env_read.py`
+  บล็อกคำสั่ง shell ทุกคำสั่งที่อ้างถึงไฟล์นี้) อยากรู้ว่าตั้งค่าอะไรไว้ให้ดูจาก `GET /api/v1/health` หรือผลการทำงาน
+  ถ้าต้องแก้ค่าในไฟล์ ให้บอกผู้ใช้ว่าต้องแก้บรรทัดไหน แล้วให้ผู้ใช้แก้เอง `backend/.env.example` อ่านได้ตามปกติ
 - ผู้ใช้สื่อสารเป็นภาษาไทย ตอบเป็นภาษาไทย
 
 **ห้ามออกอินเทอร์เน็ตโดยไม่ได้รับอนุญาต** ผู้ใช้อนุญาตเฉพาะการดาวน์โหลดแพ็กเกจจาก
 registry สาธารณะ (npm / PyPI / Docker Hub) เท่านั้น และห้ามส่งข้อมูลของโปรเจคออกไป
+ข้อยกเว้น (ข้อ 27): หลังบ้านที่ตั้ง `SAFE_BROWSING_API_KEY` ส่งค่าแฮช 4 ไบต์ของลิงก์ไป Google ตามที่ผู้ใช้เลือก
+**เทสต์ห้ามต่อ Google จริง** ใช้ตัวจำลองใน `test_safe_browsing.py` และห้ามเขียนลิงก์หรือค่าแฮชลง log
 
 ---
 
 ## งานที่ยังค้าง
 
-1. **ข้อมูลภาษาไทยจริง** — สำคัญที่สุด ตอนนี้มี 2,508 ฉบับแต่เป็นข้อมูลสังเคราะห์ทั้งหมด
-   ผู้ใช้จะหามาให้เมื่อขอ
-   **อีเมลจริงที่ถูกต้องแต่ใช้คำเสี่ยง** (ธนาคาร OTP รีเซ็ตรหัสผ่าน) ช่วยลดผลบวกลวงได้มากที่สุด
-   ผลบวกลวงกับชุดแยกยากยังอยู่ที่ 0.42 (อังกฤษ) / 0.25 (ไทย) บนโมเดลชุดจำลอง
-2. **เทรนโมเดลชุดเต็มใหม่** บนเครื่องที่มีทั้งชุดเดิมและชุดใหม่ (คำสั่งอยู่ในหัวข้อโครงสร้างและคำสั่ง)
-   แล้ววัด CV, ทดสอบข้ามแหล่งทั้งสองภาษา และ `hard_case_eval.py` ใหม่ แล้วอัปเดตตารางตัวเลขข้างบน
-   โมเดลที่รันอยู่บนเครื่องพัฒนาตอนนี้เทรนจากชุดใหม่ + CEAS + ชุดของโครงงาน (อังกฤษ 93,294 ฉบับ
-   ไทย 3,330 ฉบับ = เขียนมือ 331 + สร้าง 2,999) **ห้ามนำตัวเลขของโมเดลนี้ไปรายงาน** เพราะไม่มีข้อมูลไทยจริง
-   ไม่มี spam_and_ham และ CV ไทย 0.997 สูงเกินจริง (ชุดทดสอบส่วนใหญ่มาจากตัวสร้าง ดู decisions.md ข้อ 19)
-3. rate limit นับแยกต่อโปรเซส (ตอนนี้ 4 โปรเซส) `/analyze` จึงเป็นได้ถึง 60 x 4 ครั้งต่อนาทีต่อ IP ถ้าต้องการเพดานรวมที่แม่นยำต้องย้ายไป Redis
-4. **ขยายส่วนขยายให้รองรับผู้ให้บริการอีเมลอื่นนอกจาก Gmail** (เริ่ม 2026-09-29 ขอบเขตรอบนี้คือ Outlook Web เจ้าเดียว)
+เทรนโมเดลชุดเต็มใหม่และวัดใหม่ทั้งหมด **เสร็จแล้ว** (2026-11-28 decisions.md ข้อ 21–22) ตัวเลขอยู่ในตารางข้างบน
+
+1. **ฟิชชิงจริง** — สำคัญที่สุด ชุดทดสอบจากอีเมลจริง (ข้อ 20) มีอีเมลปกติ 72 ฉบับ **แต่ไม่มีฟิชชิงจริงเลย**
+   จึงวัด recall กับอีเมลจริงไม่ได้ ฝั่งอังกฤษมีแค่ Nazario (0.51) ฝั่งไทยไม่มีเลย ผู้ใช้ต้องส่งออกสแปมเป็นรอบ ๆ
+   (Gmail ลบเมื่อครบ 30 วัน) หรือขอจากคนที่ยินยอม แล้วรวมด้วย `mbox_to_label_sheet.py --update`
+   อีเมลปกติจริงจากคนอื่นนอกจากผู้ใช้ก็ยังไม่มี ผลของข้อ 24 จึงยืนยันได้แค่กับกล่องจดหมายเดียว
+2. **ผู้ใช้ต้องแก้เล่ม** ให้ตรงกับสิ่งที่เปลี่ยน: UC-04 ข้อ 9–11 (`thai_first` ข้อ 25), รูปหน้าจอป้ายความเสี่ยง (ข้อ 26),
+   ตัวเลขทั้งหมดในบทที่ 3–4 ให้ใช้ตารางโมเดลหลักข้างบน และเรื่อง `spam_and_ham` ป้ายกลับด้าน (ข้อ 22)
+3. **รอผู้ใช้ตัดสิน: ลดระดับเมื่อ Gmail ยืนยันผู้ส่ง** (ข้อ 24) ต้องได้ผล `scripts/gmail_auth_probe.js` จากหน้า Gmail จริงก่อน
+   และเป็นทางลดระดับใหม่ ต้องแก้กฎในหัวข้อกับดัก (ตัวตรวจลิงก์ห้ามลดระดับ) ถ้าผู้ใช้อนุมัติ
+4. **Safe Browsing ใช้งานได้แล้ว** (ข้อ 27 ทดสอบกับ Google จริง 2026-11-29) key อยู่ในไฟล์ตั้งค่าของผู้ใช้ (ห้ามอ่าน)
+   **hashes.search ตอบเป็น protobuf เท่านั้น** (ขอเจสันได้ 400) โค้ดถอด protobuf เองใน `decode_search_hashes_response`
+   ผู้ใช้แก้ค่าแล้วต้อง `docker compose up -d --force-recreate backend` (`restart` ไม่อ่านค่าใหม่)
+5. **รอผู้ใช้ตัดสิน: `min_df=3`** (ข้อ 25) ไฟล์โมเดลอังกฤษ 122 → 69 MB accuracy ลด 0.002
+6. **ทดลองใช้กับผู้ใช้กลุ่มเล็ก (บทที่ 3.4)** ต้องมีเซิร์ฟเวอร์ HTTPS, แก้ `API_ENDPOINT`/`host_permissions`,
+   ใส่ผู้ควบคุมข้อมูลและช่องทางติดต่อในนโยบายความเป็นส่วนตัว (บั๊มเลขฉบับตามกฎข้อ 3) และใช้โมเดลหลักจากชุดสาธารณะ
+   ไม่ใช่โมเดลส่วนตัวของข้อ 24 `benchmark_latency.py` ต้องยิงไปที่ instance ทดสอบ ไม่ใช่ฐานข้อมูลจริง
+7. rate limit นับแยกต่อโปรเซส (ตอนนี้ 4 โปรเซส) `/analyze` จึงเป็นได้ถึง 60 x 4 ครั้งต่อนาทีต่อ IP ถ้าต้องการเพดานรวมที่แม่นยำต้องย้ายไป Redis
+8. **ขยายส่วนขยายให้รองรับผู้ให้บริการอีเมลอื่นนอกจาก Gmail** (เริ่ม 2026-09-29 ขอบเขตรอบนี้คือ Outlook Web เจ้าเดียว)
 
    ฝั่ง backend ไม่ต้องแก้ `/api/v1/analyze` รับข้อความล้วนอยู่แล้ว
    **CORS ไม่เกี่ยว** — `email_scanner.js` ส่งผ่าน `chrome.runtime.sendMessage` แล้ว `background.js`
@@ -208,7 +293,7 @@ registry สาธารณะ (npm / PyPI / Docker Hub) เท่านั้�
    ซึ่ง `chrome-extension://*` ใน `CORS_ORIGINS` ครอบไว้แล้ว รายการ `https://mail.google.com`
    ในค่านั้นเป็นของตกค้าง ไม่ได้ถูกใช้
 
-   **ทำไปแล้ว** (ยังไม่ commit)
+   **ทำไปแล้ว** (commit `ed99844`)
    - เพิ่ม `extension/providers.js` — ตาราง `PROVIDERS` แยก selector ต่อผู้ให้บริการ
      เลือกด้วย `Providers.forHost()` แต่ละช่องรับเป็นอาร์เรย์ได้ ไล่ใช้ตัวแรกที่เจอ
    - `extension/email_scanner.js` เลิกใช้ `SELECTORS` ที่ตรึงกับ Gmail หันไปใช้ adapter
@@ -224,7 +309,7 @@ registry สาธารณะ (npm / PyPI / Docker Hub) เท่านั้�
      (จำนวนจุดที่เคยนับไว้เปลี่ยนไปหลังเอาหน้าเว็บออก ให้ค้นคำว่า Gmail ใหม่ก่อนแก้)
    - `backend/app/schemas.py` คำอธิบาย `email_id` ที่เขียนว่า "(จาก Gmail)"
    - **แก้ `docs/privacy-policy.md` เมื่อไร ต้องบั๊มเลขฉบับและวันที่ทั้งส่วนไทยและอังกฤษ** ตามกฎข้อ 3
-     (ฉบับปัจจุบัน `2026-11-24` บั๊มตอนเพิ่มการส่งลิงก์ไปตรวจ) แก้เรื่อง Outlook เมื่อยืนยันว่าใช้ได้จริงแล้วเท่านั้น
+     (ฉบับปัจจุบัน `2026-11-29` บั๊มตอนเพิ่ม Google Safe Browsing) แก้เรื่อง Outlook เมื่อยืนยันว่าใช้ได้จริงแล้วเท่านั้น
 
    **เทสต์**: ใช้ `extension_tests/` (jsdom) ได้แล้ว แต่ selector ของ Outlook ต้องยืนยันกับหน้าจริงอยู่ดี
    jsdom จำลองได้แค่ DOM ที่เราเขียนเอง ไม่ได้รู้ว่า Outlook จริงใช้โครงสร้างแบบไหน
@@ -237,5 +322,6 @@ registry สาธารณะ (npm / PyPI / Docker Hub) เท่านั้�
 |---|---|
 | [docs/SETUP.md](docs/SETUP.md) | คู่มือติดตั้งสำหรับมนุษย์ ปัญหาที่เจอบ่อย |
 | [docs/decisions.md](docs/decisions.md) | บันทึกการตัดสินใจพร้อมหลักฐานที่วัดได้ |
+| [docs/datasets.md](docs/datasets.md) | ที่มา จำนวนแถว และ SHA-256 ของชุดข้อมูล ไฟล์ที่ไม่อยู่ใน git และต้องสำรองเอง |
 | [docs/privacy-policy.md](docs/privacy-policy.md) | นโยบายความเป็นส่วนตัว ไทย/อังกฤษ |
 | [docs/agents/](docs/agents/) | ธรรมเนียมการใช้ issue tracker และ label |

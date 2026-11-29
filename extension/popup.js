@@ -103,7 +103,8 @@ async function renderTrusted() {
 function renderLastResult(last) {
   if (!last) return;
   $("last-result").hidden = false;
-  $("last-score").textContent = `${Number(last.risk_percentage).toFixed(2)}%`;
+  // จำนวนเต็มไม่เกิน 99 เหมือนป้ายในหน้าอีเมล (decisions.md ข้อ 26)
+  $("last-score").textContent = `${Math.min(99, Math.round(Number(last.risk_percentage) || 0))}%`;
   $("last-score").className = `pd-chip pd-level-${last.risk_level}`;
   $("last-subject").textContent = last.subject || "-";
 }
@@ -116,7 +117,7 @@ async function load() {
   $("api-url").value = settings.API_ENDPOINT;
   $("scan-enabled").checked = settings.SCAN_ENABLED;
   $("ui-language").value = settings.UI_LANGUAGE || "";
-  renderPrivacy(settings.PRIVACY_CONSENT);
+  renderPrivacy(await Config.currentConsent());
   const { LAST_RESULT } = await chrome.storage.local.get("LAST_RESULT");
   renderLastResult(LAST_RESULT);
   renderTrusted();

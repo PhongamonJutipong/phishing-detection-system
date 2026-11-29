@@ -54,7 +54,7 @@ scripts\setup.bat
 | 3 | ติดตั้ง dependencies ทั้งหมด |
 | 4 | สร้าง `backend\.env` **พร้อมสุ่มกุญแจเข้ารหัสและ token ให้เอง** |
 | 5 | เทรนโมเดล (ประมาณ 5 วินาที) |
-| 6 | รันเทสต์ทั้ง 100 ข้อเพื่อยืนยันว่าใช้งานได้จริง |
+| 6 | รันเทสต์ทั้ง 178 ข้อเพื่อยืนยันว่าใช้งานได้จริง |
 | 7 | **เปิด Docker Desktop ให้** แล้วรอจนพร้อม |
 | 8 | สร้าง image และเริ่มระบบ |
 | 9 | รอจนระบบตอบกลับได้ แล้วแสดงวิธีติดตั้งส่วนขยาย |
@@ -151,7 +151,7 @@ backend จะโหลดไฟล์ `.pkl` เหล่านี้ตอน�
 | ไฟล์ | ที่มา | จำนวน |
 |---|---|---|
 | `ml/data/mock_email_dataset.xlsx` | ชุดจำลองเดิมของโครงงาน | ~230 ฉบับ |
-| `ml/data/synthetic_email_dataset.csv` | เขียนขึ้นเองเพื่อขยายคลังคำ ไม่ได้มาจากอีเมลจริง | 120 ฉบับ (ฟิชชิง 60 / ปกติ 60) |
+| `ml/data/synthetic_email_dataset.csv` | เขียนขึ้นเองเพื่อขยายคลังคำ ไม่ได้มาจากอีเมลจริง | 322 ฉบับ (ฟิชชิง 154 / ปกติ 168) |
 
 ไฟล์ที่สองครอบคลุมหัวข้อที่ชุดเดิมไม่มี เช่น พัสดุตกค้าง ภาษี ค่าไฟ เงินกู้ การลงทุน
 บัตรเครดิต และอีเมลปกติจากบริบทมหาวิทยาลัยกับที่ทำงาน ทำให้คลังคำกว้างขึ้นกว่าเท่าตัว
@@ -186,23 +186,27 @@ scripts\train.bat --extra-dir "C:/path/to/dataset-folder" :: preprocess ให�
 
 #### ชุดข้อมูลสาธารณะเพิ่มเติม (อังกฤษ) ที่ใช้กับโครงงานนี้
 
-ชุดเต็มที่ใช้เทรนคือชุดเดิมในข้อ 9 ของ [decisions.md](decisions.md) บวกชุดใหม่ในข้อ 17
-คำสั่งเทรนบนเครื่องที่มีทั้งสองโฟลเดอร์ (แก้ path ให้ตรงกับเครื่อง)
+ที่มา จำนวนแถว และค่า SHA-256 ของทุกไฟล์อยู่ใน [datasets.md](datasets.md) โหลดตามนั้นแล้วระบุทีละไฟล์ด้วย `--extra-file`
+(แก้ path ให้ตรงกับเครื่อง) **อย่าใช้ `--extra-dir` กับโฟลเดอร์ที่มี `spam_and_ham_classification.csv`**
 
 ```bat
-scripts\train.bat --extra-dir "C:/path/to/phishing email data public" --extra-file ^
-  "C:/path/to/dataset/archive/Enron.csv" "C:/path/to/dataset/archive/Ling.csv" ^
-  "C:/path/to/dataset/archive/SpamAssasin.csv" "C:/path/to/dataset/archive/Nazario.csv" ^
-  "C:/path/to/dataset/archive/Nigerian_Fraud.csv" "C:/path/to/dataset/phishing-dataset/texts.json"
+scripts\train.bat --extra-file ^
+  "C:/path/to/tu_scam_dataset.csv.xlsx" "C:/path/to/CEAS_08.csv" "C:/path/to/Enron.csv" ^
+  "C:/path/to/Ling.csv" "C:/path/to/SpamAssasin.csv" "C:/path/to/Nazario.csv" ^
+  "C:/path/to/Nigerian_Fraud.csv" "C:/path/to/texts.json" "C:/path/to/thai_generated_v1_3000.csv"
 ```
 
 | ไฟล์ | ใช้ไหม | เหตุผล |
 |---|---|---|
-| `Enron` `Ling` `SpamAssasin` `Nazario` `Nigerian_Fraud` | ใช้ | แหล่งใหม่ แทบไม่ซ้ำกับแหล่งเดิม |
-| `phishing-dataset/texts.json` | ใช้ | อีเมลฟิชชิง/ปกติ ปนกับ SMS ราว 4,000 ข้อความ |
-| `archive/CEAS_08.csv` | ไม่ต้อง | อยู่ในชุดเดิมแล้ว (ใส่ซ้ำก็ถูกกำจัดเป็นข้อมูลซ้ำ) |
-| `archive/phishing_email.csv` | ไม่ใช้ | ไฟล์รวมของไฟล์อื่นในโฟลเดอร์เดียวกัน |
+| `CEAS_08` `Enron` `Ling` `SpamAssasin` `Nazario` `Nigerian_Fraud` | ใช้ | ชุดสาธารณะภาษาอังกฤษ (ชุดเดียวกันบน Kaggle) |
+| `texts.json` | ใช้ | อีเมลฟิชชิง/ปกติ ปนกับ SMS ราว 4,000 ข้อความ |
+| `tu_scam_dataset.csv.xlsx` | ใช้ | ข้อความหลอกลวงภาษาไทยสังเคราะห์ |
+| **`spam_and_ham_classification.csv`** | **ห้ามใช้** | **ป้ายกลับด้าน** สอนให้โมเดลมองอีเมลทำงานธรรมดาเป็นสแปม ([decisions.md](decisions.md) ข้อ 22) |
+| `phishing_email.csv` | ไม่ใช้ | ไฟล์รวมของไฟล์อื่นในชุดเดียวกัน |
 | `urls.json` `webs.json` `combined_*.json` | ไม่ใช้ | เป็นรายการ URL และ HTML ของเว็บไซต์ ไม่ใช่อีเมล |
+
+> เพิ่มชุดข้อมูลใหม่เมื่อไร ให้รัน `evaluation/cross_source.py` ก่อนใช้เสมอ CV จับป้ายที่กลับด้านไม่ได้
+> แต่ทดสอบข้ามแหล่งจับได้ แหล่งที่ได้ accuracy ต่ำกว่า 0.5 มากแปลว่าป้ายน่าจะกลับด้าน
 
 #### อีเมลภาษาไทยจำลอง (สร้างด้วยสคริปต์)
 
@@ -340,9 +344,9 @@ cd backend
 ```
 
 เทสต์ใช้ SQLite ชั่วคราวและเทรนโมเดลจิ๋วตอนรัน **ไม่ต้องมี Docker หรือ PostgreSQL**
-ปัจจุบันมี 100 ข้อ ทุกข้อต้องผ่านก่อน commit
+ปัจจุบันมี 178 ข้อ ทุกข้อต้องผ่านก่อน commit
 
-ส่วนขยายมีเทสต์แยกอีก 20 ข้อใน `extension_tests/` (ต้องมี Node.js 20 ขึ้นไป) ใช้ jsdom จำลองหน้า Gmail
+ส่วนขยายมีเทสต์แยกอีก 25 ข้อใน `extension_tests/` (ต้องมี Node.js 20 ขึ้นไป) ใช้ jsdom จำลองหน้า Gmail
 แล้วโหลด content script ทุกไฟล์ตามลำดับใน `manifest.json`
 
 ```bash
@@ -398,6 +402,44 @@ python evaluation/cross_source.py --lang en --include-project \
 ```
 ถ้าจะเพิ่มข้อมูลเทรนกลุ่มนี้ ให้เขียนฉบับใหม่ลง `ml/data/synthetic_email_dataset.csv` ด้วยสำนวนที่ไม่ซ้ำกับชุดทดสอบ
 
+### ชุดทดสอบจากอีเมลจริง
+
+ข้อมูลไทยทั้งหมดในโปรเจคเป็นข้อมูลสังเคราะห์ ตัวเลขที่บอกว่าระบบใช้กับอีเมลจริงได้แค่ไหนจึงต้องวัดจากอีเมลจริง
+(เหตุผลและผลล่าสุดอยู่ใน [decisions.md](decisions.md) ข้อ 20)
+
+1. เปิด takeout.google.com เลือกเฉพาะ **Mail** แล้วเลือกป้ายที่ต้องการ (เช่น กล่องจดหมาย สแปม) จะได้ไฟล์ `.mbox`
+2. แปลงเป็นไฟล์ Excel สำหรับติดป้าย สคริปต์ใช้แค่ไลบรารีมาตรฐาน รันด้วย Python ที่มีอยู่ได้เลย
+   ```bash
+   python ml/mbox_to_label_sheet.py "C:/path/to/Takeout/Mail" --out "C:/path/to/real-email-data"
+   ```
+3. เปิด `label_test.xlsx` เลือกป้ายในคอลัมน์ `label` ทีละแถว (`phishing` / `legit` / `ad`) แล้วบันทึกเป็น `.xlsx`
+4. วัดผล (ต้องใช้ environment ของ backend)
+   ```bash
+   python evaluation/real_email_eval.py "C:/path/to/real-email-data/label_test.xlsx" --details
+   ```
+
+เพิ่มอีเมลชุดใหม่ เช่น สแปมรอบถัดไป หรืออีเมลของเพื่อนที่ยินยอม **ต้องใส่ `--update`** ไม่งั้นป้ายที่ติดไว้จะหาย
+อีเมลที่ติดป้ายไว้ใน Gmail แล้วเติมป้ายให้ได้ด้วย `--gmail-label`
+
+```bash
+python ml/mbox_to_label_sheet.py "C:/path/to/mbox-folder" --out "C:/path/to/real-email-data" --update --gmail-label legit=legit
+```
+
+> **โฟลเดอร์ผลลัพธ์ต้องอยู่นอกโปรเจค** สคริปต์ไม่ยอมเขียนลงในโปรเจค เพราะเป็นอีเมลส่วนตัว
+> และถ้าวางไว้ใน `ml/data/raw/` ชุดทดสอบจะถูก `preprocess.py` นำไปเทรน
+
+- แบ่งชุดทดสอบตามผู้ส่ง ผู้ส่งเดียวกันอยู่ฝั่งเดียวเสมอ และเก็บไม่เกิน 3 ฉบับต่อผู้ส่ง กันไม่ให้โมเดลแค่จำแม่แบบของผู้ส่งรายเดิม
+- ป้าย `ad` (โฆษณาขยะที่ไม่ได้หลอกเอาข้อมูล) กับแถวที่ไม่ได้ติดป้ายไม่นับตอนวัดผล โปรโมชันจากร้านที่ใช้บริการจริงให้ติด `legit`
+- Gmail ลบอีเมลในสแปมเมื่อครบ 30 วัน ถ้าจะเก็บฟิชชิงให้ส่งออกเฉพาะสแปมเป็นรอบ ๆ แล้วรวมด้วย `--update`
+
+**ใช้อีเมลจริงเป็นข้อมูลเทรน** (`label_train.xlsx` เท่านั้น ห้ามใช้ `label_test.xlsx`)
+- ฝั่งเทรนไม่จำเป็นต้องจำกัด 3 ฉบับต่อผู้ส่ง ใส่ `--train-per-sender 1000` ตอนรวม (ชุดทดสอบยังจำกัด 3 ฉบับเหมือนเดิม)
+- เติม `".../label_train.xlsx"` ต่อท้าย `--extra-file` ในคำสั่งเทรน `preprocess.py` อ่านคอลัมน์ `text` (หัวข้อ + เนื้อหา)
+- เพิ่มอีเมลปกติจริง 98 ฉบับ ลดอีเมลปกติภาษาอังกฤษที่ขึ้นแดงผิดจาก 16 เหลือ 9 จาก 39 ฉบับ ([decisions.md](decisions.md) ข้อ 24)
+
+> **โมเดลที่ได้มีคำจากอีเมลส่วนตัวอยู่ในคลังคำ** ใช้ในเครื่องตัวเองได้ แต่ห้ามเผยแพร่ ห้ามขึ้น git
+> และห้ามใช้กับระบบที่คนอื่นใช้ ระบบที่เปิดให้คนอื่นใช้ให้ใช้โมเดลจากชุดสาธารณะ
+
 ---
 
 ## ค่าตั้งต้นด้านความเป็นส่วนตัว
@@ -409,7 +451,16 @@ python evaluation/cross_source.py --lang en --include-project \
 | `STORE_EMAIL_CONTENT` | `false` | ไม่เก็บเนื้อหาอีเมล (เมื่อเปิด จะเข้ารหัสด้วย Fernet ก่อนบันทึก) |
 | `STORE_NLP_ARTIFACTS` | `false` | ไม่เก็บคำที่ตัดได้รายอีเมล |
 | `DATA_RETENTION_DAYS` | `90` | ลบข้อมูลอัตโนมัติเมื่อครบกำหนด |
+| `PURGE_INTERVAL_HOURS` | `24` | ลบข้อมูลที่หมดอายุซ้ำทุกกี่ชั่วโมงระหว่างที่ระบบรันอยู่ (0 = ลบแค่ตอนเริ่มระบบ) |
 | `ANALYZE_RATE_LIMIT_PER_MINUTE` | `60` | จำกัดคำขอต่อผู้เรียกต่อนาที |
+| `SAFE_BROWSING_API_KEY` | ว่าง (ปิด) | ตรวจลิงก์กับ Google Safe Browsing เซิร์ฟเวอร์ส่งเฉพาะ 4 ไบต์แรกของค่าแฮชของลิงก์ ไม่ส่งตัวลิงก์ (decisions.md ข้อ 27) |
+
+> **เปิดการตรวจลิงก์กับ Google Safe Browsing** สร้างโปรเจคใน Google Cloud Console เปิด "Safe Browsing API"
+> สร้าง API key แล้วใส่ `SAFE_BROWSING_API_KEY=<key>` ใน `backend/.env` (ไฟล์นี้ไม่ขึ้น git ห้ามใส่ key ในไฟล์อื่น)
+> แล้ว `docker compose up -d --force-recreate backend` (`restart` ไม่อ่าน `backend/.env` ใหม่ ค่าที่แก้จะไม่มีผล)
+> ตรวจว่าเปิดแล้วที่ `GET /api/v1/health` (`"safe_browsing": "enabled"`) ถ้าใน log มี `HTTPError 400`
+> แปลว่า Google ไม่รับ key ให้ตรวจว่าค่าขึ้นต้นด้วย `AIza` ยาว 39 ตัว ไม่มีเครื่องหมาย `<` `>` เครื่องหมายคำพูด หรือช่องว่าง
+> ใช้ได้เฉพาะงานที่ไม่ใช่เชิงพาณิชย์ เปิดแล้วส่วนขยายจะถามความยินยอมใหม่เพราะนโยบายความเป็นส่วนตัวเปลี่ยนฉบับ
 
 > **ถ้าจะเก็บข้อมูลไปทำวิจัยบทที่ 4 ต้องตั้ง `STORE_NLP_ARTIFACTS=true`**
 > แต่ต้องรู้ว่าคอลัมน์ `word` เก็บคำของอีเมลเป็นข้อความธรรมดาผูกกับ `email_id`

@@ -21,7 +21,8 @@
 }
 .pd-badge:hover { filter: brightness(1.05); }
 .pd-badge-icon { font-size: 18px; }
-.pd-badge-score { font-weight: 700; }
+.pd-badge-level { font-weight: 700; }
+.pd-badge-score { font-size: 12px; opacity: 0.9; white-space: nowrap; }
 .pd-badge-link { font-size: 12px; opacity: 0.9; white-space: nowrap; }
 
 .pd-badge.pd-level-dangerous { background: #d93025; }
@@ -98,6 +99,7 @@ mark.pd-highlight.pd-reason-credential_request { background: #f6aea9; }
 .pd-level-dangerous .pd-score-value { color: #d93025; }
 .pd-level-suspicious .pd-score-value { color: #e37400; }
 .pd-level-safe .pd-score-value { color: #188038; }
+.pd-score-hint { margin: 6px 0 0; font-size: 12px; color: #5f6368; }
 
 .pd-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 12px 0 0; }
 .pd-facts dt { color: #5f6368; }
@@ -108,6 +110,16 @@ mark.pd-highlight.pd-reason-credential_request { background: #f6aea9; }
 .pd-details li { margin: 4px 0; }
 .pd-phrases { color: #5f6368; }
 .pd-recommend { margin: 0; }
+.pd-google-advisory {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #f8f9fa;
+  font-size: 12px;
+  color: #5f6368;
+}
+.pd-google-notice { margin: 0 0 6px; }
+.pd-google-attribution { color: #1a73e8; font-weight: 600; text-decoration: underline; }
 .pd-caution {
   margin: 14px 0;
   padding: 8px 10px;

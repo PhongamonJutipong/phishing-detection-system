@@ -9,6 +9,7 @@ from pathlib import Path
 
 from app.services.link_analyzer import LINK_CATEGORIES
 from app.services.phishing_analyzer import PERSUASION_PATTERNS
+from app.services.safe_browsing import SAFE_BROWSING_CATEGORIES
 
 I18N_JS = Path(__file__).resolve().parents[2] / "extension" / "i18n.js"
 
@@ -25,6 +26,6 @@ def test_every_backend_indicator_has_thai_and_english_text():
     th_start, en_start = source.index("\n  th: {"), source.index("\n  en: {")
     th, en = _indicator_keys(source[th_start:en_start]), _indicator_keys(source[en_start:])
 
-    emitted = set(PERSUASION_PATTERNS) | set(LINK_CATEGORIES) | EXTRA_CATEGORIES
+    emitted = set(PERSUASION_PATTERNS) | set(LINK_CATEGORIES) | EXTRA_CATEGORIES | SAFE_BROWSING_CATEGORIES
     assert emitted - th == set(), "ไม่มีข้อความภาษาไทย"
     assert emitted - en == set(), "ไม่มีข้อความภาษาอังกฤษ"

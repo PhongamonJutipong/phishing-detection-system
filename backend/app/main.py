@@ -1,3 +1,4 @@
+import asyncio
 import re
 from contextlib import asynccontextmanager
 
@@ -14,6 +15,21 @@ from app.db.database import SessionLocal, engine
 from app.db.database_manager import DatabaseManager
 from app.ml.model_registry import get_model_registry
 from app.nlp.nlp_process import NLPProcess
+
+
+def _purge_now() -> dict:
+    with SessionLocal() as db:
+        return DatabaseManager(db).purge_all_expired()
+
+
+async def _purge_periodically(interval_seconds: float) -> None:
+    """ลบข้อมูลที่หมดอายุตามรอบ ระบบที่รันค้างยาวจึงไม่ต้องตั้ง cron เรียก /data/purge เอง"""
+    while True:
+        await asyncio.sleep(interval_seconds)
+        try:
+            await asyncio.to_thread(_purge_now)
+        except Exception as exc:
+            logger.log_warning(f"ลบข้อมูลหมดอายุตามรอบไม่สำเร็จ: {exc}")
 
 
 @asynccontextmanager
@@ -42,17 +58,20 @@ async def lifespan(app: FastAPI):
     except Exception as exc:
         logger.log_warning(f"อุ่นเครื่องตัวตัดคำไม่สำเร็จ: {exc}")
 
-    # ลบข้อมูลที่เลยกำหนดเก็บตั้งแต่ตอนเริ่มระบบ
-    # เซิร์ฟเวอร์ที่รันค้างยาวจะไม่ได้ลบเพิ่มเอง ให้ตั้ง cron เรียก POST /api/v1/data/purge เป็นรอบ ๆ
+    # ลบข้อมูลที่เลยกำหนดเก็บตั้งแต่ตอนเริ่มระบบ แล้วลบซ้ำทุก PURGE_INTERVAL_HOURS ระหว่างที่ระบบรันอยู่
+    purge_task = None
     if settings.data_retention_days > 0:
         try:
-            with SessionLocal() as db:
-                DatabaseManager(db).purge_expired()
+            _purge_now()
         except Exception as exc:
             logger.log_warning(f"ลบข้อมูลหมดอายุตอนเริ่มระบบไม่สำเร็จ: {exc}")
+        if settings.purge_interval_hours > 0:
+            purge_task = asyncio.create_task(_purge_periodically(settings.purge_interval_hours * 3600))
 
     logger.log_info("Phishing Detection API started")
     yield
+    if purge_task is not None:
+        purge_task.cancel()
 
 
 app = FastAPI(

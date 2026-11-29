@@ -39,6 +39,35 @@ def test_per_language_threshold_can_be_switched_off(monkeypatch):
     assert decision_threshold_for(_Model({"decision_threshold": 0.72})) == settings.min_risk_threshold
 
 
+# อีเมลไทยที่มีอักษรละตินปนเกินเกณฑ์ 15% ทั้งสองภาษา และทั้งสองโมเดลรู้จักคำในอีเมล
+THAI_WITH_ENGLISH = {
+    "subject": "แจ้งเตือนด่วน บัญชีของคุณถูกระงับ",
+    "sender": "alerts@examplebank.co.th",
+    "body_content": "กรุณายืนยันตัวตนทันที please verify your account password immediately",
+}
+
+
+def test_thai_email_with_english_is_judged_by_the_thai_model(client):
+    """decisions.md ข้อ 25: โมเดลอังกฤษไม่เคยเห็นข้อความไทยตอนเทรน จึงไม่ให้ตัดสินอีเมลไทย"""
+    res = client.post("/api/v1/analyze", json=THAI_WITH_ENGLISH).json()
+    assert res["language"] == "th"
+    assert set(res["language_scores"]) == {"th"}
+
+
+def test_max_routing_from_the_original_uc04_is_still_available(client, monkeypatch):
+    monkeypatch.setattr(settings, "language_routing", "max")
+    res = client.post("/api/v1/analyze", json=THAI_WITH_ENGLISH).json()
+    assert set(res["language_scores"]) == {"en", "th"}
+
+
+def test_thai_first_falls_back_when_the_thai_model_knows_no_word(client):
+    """มีอักษรไทยถึงเกณฑ์แต่โมเดลไทยไม่รู้จักคำใดเลย ต้องให้โมเดลอังกฤษอ่าน ไม่ใช่ให้คะแนน 0 โดยไม่ได้อ่านเนื้อหา"""
+    email = {"subject": "", "body_content": "ทุเรียนหมอนทอง please verify your account password immediately"}
+    res = client.post("/api/v1/analyze", json=email).json()
+    assert res["language"] == "en"
+    assert "no_known_terms" not in {i["category"] for i in res["indicators"]}
+
+
 def test_language_threshold_decides_level_and_is_phishing(client, registry, monkeypatch):
     # ต้องใช้อีเมลที่คะแนนไม่ชิดเพดาน เพราะเกณฑ์ถูกจำกัดไว้ไม่เกิน 0.99
     candidates = ["Please verify your account", "Confirm your password", "Your account will be suspended",

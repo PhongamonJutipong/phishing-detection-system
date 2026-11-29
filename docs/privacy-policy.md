@@ -1,6 +1,6 @@
 # นโยบายความเป็นส่วนตัว — PhishMail
 
-**ปรับปรุงล่าสุด:** 24 พฤศจิกายน 2569 (ฉบับ `2026-11-24`)
+**ปรับปรุงล่าสุด:** 29 พฤศจิกายน 2569 (ฉบับ `2026-11-29`)
 
 PhishMail เป็นส่วนขยาย Chrome ที่ตรวจจับอีเมลฟิชชิงขณะผู้ใช้เปิดอ่านอีเมลใน Gmail
 เอกสารนี้อธิบายว่าส่วนขยายอ่านข้อมูลอะไร ส่งไปที่ใด และเก็บอะไรไว้บ้าง
@@ -46,6 +46,13 @@ PhishMail เป็นส่วนขยาย Chrome ที่ตรวจจ�
 ส่วนขยาย **ไม่ส่งข้อมูลไปยังบุคคลที่สามใด ๆ** ไม่มีบริการวิเคราะห์พฤติกรรม
 ไม่มีโฆษณา และไม่มีการติดตามผู้ใช้
 
+**การตรวจลิงก์กับ Google Safe Browsing (ปิดอยู่โดยค่าเริ่มต้น)** ถ้าผู้ดูแลเซิร์ฟเวอร์ตั้งค่า `SAFE_BROWSING_API_KEY`
+เซิร์ฟเวอร์ (ไม่ใช่ส่วนขยาย) จะส่ง**ค่า 4 ไบต์แรกของค่าแฮช SHA-256** ที่คำนวณจากลิงก์ในอีเมลไปยัง Google
+**ไม่ส่งตัวลิงก์** เนื้อหา หัวข้อ ที่อยู่ผู้ส่ง หรือข้อมูลอื่นของอีเมล ค่า 4 ไบต์หนึ่งค่าตรงกับเว็บไซต์จำนวนมาก
+Google จึงไม่รู้ว่าอีเมลมีลิงก์ใด Google เห็นที่อยู่ IP ของเซิร์ฟเวอร์ ไม่ใช่ของผู้ใช้ เมื่อเปลี่ยนเป็นเปิด ส่วนขยายจะขอความยินยอมใหม่
+เพราะเลขฉบับของนโยบายนี้เปลี่ยน ข้อมูลของ Google ไม่สามารถรับประกันได้ว่าครบถ้วนและไม่มีข้อผิดพลาด
+เว็บไซต์อันตรายบางแห่งอาจไม่ถูกตรวจพบ และเว็บไซต์ปลอดภัยบางแห่งอาจถูกระบุผิด
+
 ## 4. ข้อมูลที่เซิร์ฟเวอร์จัดเก็บ
 
 | ข้อมูล | รายละเอียด |
@@ -67,7 +74,9 @@ PhishMail เป็นส่วนขยาย Chrome ที่ตรวจจ�
 ชื่อบัญชีหรืออีเมลของผู้ใช้ และที่อยู่ IP
 
 ที่อยู่ผู้ส่งและลิงก์ถูกส่งมาเพื่อใช้วิเคราะห์เท่านั้น **ไม่มีคอลัมน์สำหรับเก็บข้อมูลทั้งสองอย่างในฐานข้อมูล**
-และไม่ถูกเขียนลงบันทึกการทำงาน (log) การตรวจลิงก์ทำบนเซิร์ฟเวอร์ทั้งหมด **ไม่ส่งลิงก์ไปตรวจกับบริการภายนอก**
+และไม่ถูกเขียนลงบันทึกการทำงาน (log) การตรวจลิงก์ทำบนเซิร์ฟเวอร์ **ไม่ส่งตัวลิงก์ไปตรวจกับบริการภายนอก**
+(ถ้าเปิดการตรวจกับ Google Safe Browsing จะส่งเพียงค่า 4 ไบต์แรกของค่าแฮชตามข้อ 3 และเก็บผลไว้ในหน่วยความจำไม่เกิน 30 นาที
+ไม่เขียนลงฐานข้อมูลหรือ log)
 
 ค่าเริ่มต้นคือบันทึกเฉพาะผลการตรวจโดยไม่เก็บเนื้อหาใด ๆ
 
@@ -128,7 +137,7 @@ PhishMail เป็นส่วนขยาย Chrome ที่ตรวจจ�
 
 # Privacy Policy — PhishMail
 
-**Last updated:** 24 November 2026 (version `2026-11-24`)
+**Last updated:** 29 November 2026 (version `2026-11-29`)
 
 PhishMail is a Chrome extension that detects phishing emails while the user reads
 mail in Gmail. This document explains what the extension reads, where it sends
@@ -169,6 +178,15 @@ the operator of that server is responsible for it.
 The extension sends data to **no third parties**. There is no analytics,
 no advertising, and no user tracking.
 
+**Link checking with Google Safe Browsing (off by default).** If the server operator sets
+`SAFE_BROWSING_API_KEY`, the server (not the extension) sends Google **the first 4 bytes of
+SHA-256 hashes** computed from the links in the email. **The links themselves are never sent**,
+nor the content, subject, sender address, or any other email data. Each 4-byte value matches many
+websites, so Google cannot tell which links an email contains. Google sees the server's IP address,
+not the user's. Because this policy's version changes when the feature is introduced, the extension
+asks for consent again. Google cannot guarantee that its information is comprehensive and error-free:
+some risky sites may not be identified, and some safe sites may be identified in error.
+
 ## 4. What the server stores
 
 | Data | Detail |
@@ -191,7 +209,9 @@ account name or email address, and IP addresses.
 
 The sender address and links are transmitted for analysis only — **the database schema has
 no column for either**, and neither is written to the server logs. Links are checked on the
-server itself and are **never sent to any external checking service**.
+server itself and **the links themselves are never sent to any external checking service**
+(with Google Safe Browsing enabled, only the 4-byte hash prefixes described in section 3 are sent,
+and results are kept in memory for at most 30 minutes, never in the database or logs).
 
 The default configuration records only detection results and no content.
 
