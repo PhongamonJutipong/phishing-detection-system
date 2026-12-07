@@ -19,7 +19,6 @@
   link_sender_mismatch ไม่มีลิงก์ใดอยู่ในโดเมนของผู้ส่ง — อีเมลปกติมักส่งลิงก์ผ่านโดเมนติดตามการคลิก
 
 ลิงก์ใช้ตรวจแล้วทิ้ง **ไม่ถูกบันทึกลงฐานข้อมูลและไม่ถูกเขียนลง log**
-การตรวจกับ Google Safe Browsing อยู่ที่ safe_browsing.py ไฟล์นี้แค่ส่งรายการปลายทางที่แกะแล้วให้ (LinkReport.urls)
 """
 import ipaddress
 import re
@@ -59,7 +58,7 @@ class LinkReport:
     indicators: list[dict] = field(default_factory=list)
     sender_domain: str | None = None
     link_domains: list[str] = field(default_factory=list)
-    # ปลายทางจริงของลิงก์ (แกะตัวห่อของ Gmail/Outlook แล้ว) ไม่ซ้ำกัน เรียงตามที่พบ ใช้ตรวจกับ Safe Browsing
+    # ปลายทางจริงของลิงก์ (แกะตัวห่อของ Gmail/Outlook แล้ว) ไม่ซ้ำกัน เรียงตามที่พบ
     urls: list[str] = field(default_factory=list)
 
     @property

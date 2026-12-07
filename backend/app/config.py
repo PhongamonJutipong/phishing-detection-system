@@ -48,13 +48,6 @@ class Settings(BaseSettings):
     sender_consistency_rule: bool = True
     # กฎผู้ส่งที่ Gmail ยืนยันแล้ว (decisions.md ข้อ 29): ส่วนขยายเห็นเครื่องหมายถูกสีฟ้าข้างชื่อผู้ส่ง -> ลด log-odds 2.0
     sender_verified_rule: bool = True
-    # ===== ตรวจลิงก์กับ Google Safe Browsing v5 (decisions.md ข้อ 27) =====
-    # ว่าง = ปิด ส่ง Google เฉพาะ 4 ไบต์แรกของค่าแฮชของลิงก์ ไม่ส่ง URL ใช้ได้เฉพาะงานที่ไม่ใช่เชิงพาณิชย์
-    safe_browsing_api_key: str = ""
-    # เวลารวมต่ออีเมลหนึ่งฉบับ เกินแล้วถือว่าตรวจไม่สำเร็จ (ไม่ทำให้ผลรอนานเกินเกณฑ์ 2 วินาทีของข้อ 1.4.2)
-    safe_browsing_timeout_seconds: float = 1.5
-    safe_browsing_threat_types: str = "SOCIAL_ENGINEERING,MALWARE"
-    safe_browsing_max_urls: int = 30
     max_highlight_terms: int = 5
     highlight_min_ratio: float = 0.5
 

@@ -11,7 +11,6 @@ from app.db.database_manager import DatabaseManager
 from app.ml.model_registry import ModelRegistry, get_model_registry
 from app.schemas import EmailAnalyzeRequest, EmailAnalyzeResponse, ErrorResponse
 from app.services.phishing_analyzer import ModelUnavailableError, PhishingAnalyzer
-from app.services.safe_browsing import SafeBrowsingClient, get_safe_browsing
 
 router = APIRouter(prefix="/api/v1", tags=["phishing-detection"])
 
@@ -33,10 +32,9 @@ def analyze_email(
     request: EmailAnalyzeRequest,
     db: Session = Depends(get_db),
     registry: ModelRegistry = Depends(get_model_registry),
-    url_checker: SafeBrowsingClient | None = Depends(get_safe_browsing),
 ):
     """UC-04 Analyze Email: รับเนื้อหาอีเมล (เจสัน) วิเคราะห์ และส่งผลลัพธ์กลับ"""
-    analyzer = PhishingAnalyzer(registry, DatabaseManager(db), url_checker=url_checker)
+    analyzer = PhishingAnalyzer(registry, DatabaseManager(db))
     try:
         return analyzer.process_request(request)
     except ModelUnavailableError as exc:
@@ -60,8 +58,6 @@ def health_check(db: Session = Depends(get_db), registry: ModelRegistry = Depend
         "status": "ok" if models and database_ok else "degraded",
         "models_loaded": models,
         "database": "ok" if database_ok else "unavailable",
-        # ตั้ง SAFE_BROWSING_API_KEY ไว้หรือไม่ (ไม่ได้ยิงไปเช็กว่า Google ตอบได้ ไม่งั้นทุกการเช็กสถานะจะออกอินเทอร์เน็ต)
-        "safe_browsing": "enabled" if settings.safe_browsing_api_key else "disabled",
     }
 
 

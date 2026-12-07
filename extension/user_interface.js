@@ -8,8 +8,6 @@
  */
 const LEVEL_ICON = { dangerous: "⚠️", suspicious: "⚠️", safe: "✅" };
 const HIGHLIGHT_CLASS = "pd-highlight";
-const GOOGLE_ADVISORY_TEXT = "Advisory provided by Google";
-const GOOGLE_ADVISORY_URL = "https://developers.google.com/safe-browsing/v4/advisory";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -161,7 +159,6 @@ class UserInterface {
     }
     if (!list.children.length) list.append(el("li", null, this.t("detailNoIndicator")));
     body.append(list);
-    if ((r.indicators || []).some((i) => i.category === "safe_browsing_match")) body.append(this.renderGoogleAdvisory());
 
     body.append(el("h3", "pd-section-title", this.t("reportRecommendation")));
     const recommendKey = { dangerous: "recommendDangerous", suspicious: "recommendSuspicious", safe: "recommendSafe" }[level];
@@ -181,22 +178,6 @@ class UserInterface {
     this._escHandler = (e) => e.key === "Escape" && this.closeDetailedAnalysis();
     document.addEventListener("keydown", this._escHandler);
     closeBtn.focus();
-  }
-
-  /**
-   * ข้อความที่ข้อตกลงการใช้งาน Google Safe Browsing บังคับให้แสดงทุกครั้งที่เตือนจากข้อมูลของ Google
-   * (decisions.md ข้อ 27): ข้อจำกัดของข้อมูล และบรรทัด "Advisory provided by Google" พร้อมลิงก์
-   * บรรทัดนี้ต้องเป็นข้อความตามที่ Google กำหนด จึงไม่แปล และห้ามใส่ในคำเตือนที่ไม่ได้มาจาก Google
-   */
-  renderGoogleAdvisory() {
-    const box = el("div", "pd-google-advisory");
-    box.append(el("p", "pd-google-notice", this.t("safeBrowsingNotice")));
-    const link = el("a", "pd-google-attribution", GOOGLE_ADVISORY_TEXT);
-    link.href = GOOGLE_ADVISORY_URL;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    box.append(link);
-    return box;
   }
 
   /**

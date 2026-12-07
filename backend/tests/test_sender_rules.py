@@ -2,7 +2,7 @@
 กฎ "ผู้ส่งและลิงก์สอดคล้อง" (decisions.md ข้อ 28)
 
 ลด log-odds ของโมเดล 4.0 เมื่อผู้ส่งเป็นองค์กรที่รู้จักและลิงก์ทุกอันไปเว็บของผู้ส่ง ต้องไม่แตะผลของโมเดล
-และต้องไม่ชนะ Google Safe Browsing หรือการตรวจลิงก์หลอก
+และต้องไม่ชนะการตรวจลิงก์หลอก
 """
 import math
 
@@ -91,27 +91,6 @@ def test_link_text_mismatch_still_raises_the_level(client, known_bank):
     """ข้อความลิงก์แสดงเว็บอื่นแต่ปลายทางเป็นเว็บผู้ส่ง: กฎลดคะแนนทำงาน แต่ตัวตรวจลิงก์ยังยกเป็นเหลืองได้"""
     res = _analyze(client, links=[{"text": "otherbank.com", "href": "https://www.examplebank.com/security"}])
     assert res["risk_level"] in {"suspicious", "dangerous"}
-
-
-def test_safe_browsing_always_wins(client, known_bank):
-    from app.main import app
-    from app.services.safe_browsing import SafeBrowsingClient, full_hash, get_safe_browsing
-
-    listed = full_hash("examplebank.com/")
-
-    def fake_fetch(prefixes, timeout):
-        import base64
-        hits = [{"fullHash": base64.b64encode(listed).decode(), "fullHashDetails": [{"threatType": "SOCIAL_ENGINEERING"}]}]
-        return {"fullHashes": hits if listed[:4] in prefixes else [], "cacheDuration": "300s"}
-
-    app.dependency_overrides[get_safe_browsing] = lambda: SafeBrowsingClient("test-key", fetch=fake_fetch)
-    try:
-        res = _analyze(client, links=OWN_LINK)
-    finally:
-        app.dependency_overrides.pop(get_safe_browsing, None)
-    assert res["risk_level"] == "dangerous"
-    categories = [i["category"] for i in res["indicators"]]
-    assert "safe_browsing_match" in categories and "sender_links_consistent" not in categories
 
 
 # ---------- กฎผู้ส่งที่ Gmail ยืนยันแล้ว (decisions.md ข้อ 29) ----------

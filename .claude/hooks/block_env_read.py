@@ -1,7 +1,7 @@
 """
 PreToolUse hook (Bash / PowerShell): block shell commands that touch backend/.env
 
-backend/.env holds secrets (ENCRYPTION_KEY, HASH_PEPPER, ADMIN_TOKEN, SAFE_BROWSING_API_KEY).
+backend/.env holds secrets (ENCRYPTION_KEY, HASH_PEPPER, ADMIN_TOKEN).
 The user asked that Claude never read it. The Read tool is blocked by a permission deny rule;
 this hook covers shell commands such as `cat backend/.env` or `cd backend && type .env`.
 To check whether a setting is on, use GET /api/v1/health instead of reading the file.

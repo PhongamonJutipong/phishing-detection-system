@@ -20,14 +20,6 @@ from app.services.sender_rules import CATEGORY as SENDER_RULE_CATEGORY
 from app.services.sender_rules import VERIFIED_CATEGORY, VERIFIED_WEIGHT
 from app.services.sender_rules import WEIGHT as SENDER_RULE_WEIGHT
 from app.services.sender_rules import sender_links_consistent, shift_log_odds, verified_sender_applies
-from app.services.safe_browsing import (
-    MATCH_CATEGORY,
-    SAFE_BROWSING_CATEGORIES,
-    UNAVAILABLE_CATEGORY,
-    SafeBrowsingClient,
-    SafeBrowsingMatch,
-    SafeBrowsingUnavailable,
-)
 
 # รูปแบบข้อความตามทฤษฎีการโน้มน้าวใจ (บทที่ 2.1.1) ใช้อธิบายเหตุผลของความเสี่ยงให้ผู้ใช้เข้าใจ
 PERSUASION_PATTERNS: dict[str, list[str]] = {
@@ -90,13 +82,10 @@ class PhishingAnalyzer:
         registry: ModelRegistry,
         db_manager: DatabaseManager | None,
         nlp: NLPProcess | None = None,
-        url_checker: SafeBrowsingClient | None = None,
     ):
         self.registry = registry
         self.db_manager = db_manager
         self.nlp = nlp or NLPProcess()
-        # None = ไม่ได้ตั้ง SAFE_BROWSING_API_KEY ระบบทำงานเหมือนก่อนมีการตรวจนี้ทุกประการ
-        self.url_checker = url_checker
 
     def process_request(self, email: EmailAnalyzeRequest) -> EmailAnalyzeResponse:
         start = time.perf_counter()
@@ -160,7 +149,7 @@ class PhishingAnalyzer:
         # กฎลดคะแนนจากผู้ส่ง บวกน้ำหนักเข้ากับ log-odds ก่อนตัดสินระดับ (ทำงานพร้อมกันได้ รวมกันเป็น -6.0)
         #  - ผู้ส่งและลิงก์สอดคล้อง -4.0 (decisions.md ข้อ 28)
         #  - ผู้ส่งที่ Gmail ยืนยันแล้ว (เครื่องหมายถูกสีฟ้า) -2.0 (ข้อ 29)
-        # ใช้เฉพาะกับระดับที่ผู้ใช้เห็น probability/is_phishing ยังเป็นของโมเดล ตรวจลิงก์และ Safe Browsing ยังทำงานต่อด้านล่าง
+        # ใช้เฉพาะกับระดับที่ผู้ใช้เห็น probability/is_phishing ยังเป็นของโมเดล ตรวจลิงก์ยังทำงานต่อด้านล่าง
         consistent_sender = (
             link_report.sender_domain
             if settings.sender_consistency_rule and sender_links_consistent(
@@ -177,23 +166,14 @@ class PhishingAnalyzer:
         level_probability = shift_log_odds(probability, rule_weight) if rule_weight else probability
         level = risk_level_for(level_probability, threshold)
 
-        # ลิงก์ที่ Google Safe Browsing รายงานว่าเป็นฟิชชิงหรือมัลแวร์: ขึ้น "อันตราย" ทันที (decisions.md ข้อ 27)
-        # เป็นทางเดียวของการตรวจลิงก์ที่ยกถึง "อันตราย" เพราะเป็นรายการที่มีคนยืนยันแล้ว ไม่ใช่การเดาจากรูปแบบ
-        # ใส่ไว้ในสัญญาณของลิงก์ ผู้ส่งที่เชื่อถือจึงลดระดับฉบับนี้ไม่ได้ (links_stay_on_sender_domain เป็นเท็จ)
-        reputation = self._check_reputation(link_report.urls)
-        if reputation:
-            link_report.indicators.insert(0, {"category": MATCH_CATEGORY, "phrases": sorted({m.host for m in reputation})[:5]})
         indicators.extend(link_report.indicators)
-        if reputation:
-            level = "dangerous"
-        elif link_report.escalate and level == "safe":
+        if link_report.escalate and level == "safe":
             level = "suspicious"
-        if not reputation:
-            # ไม่ใส่ในสัญญาณของลิงก์ เพื่อไม่ให้ไปปิดทางของผู้ส่งที่เชื่อถือ (links_stay_on_sender_domain)
-            if consistent_sender:
-                indicators.append({"category": SENDER_RULE_CATEGORY, "phrases": [consistent_sender]})
-            if verified_sender:
-                indicators.append({"category": VERIFIED_CATEGORY, "phrases": [verified_sender]})
+        # ไม่ใส่ในสัญญาณของลิงก์ เพื่อไม่ให้ไปปิดทางของผู้ส่งที่เชื่อถือ (links_stay_on_sender_domain)
+        if consistent_sender:
+            indicators.append({"category": SENDER_RULE_CATEGORY, "phrases": [consistent_sender]})
+        if verified_sender:
+            indicators.append({"category": VERIFIED_CATEGORY, "phrases": [verified_sender]})
 
         # ผู้ส่งที่ผู้ใช้ระบุเองว่าเชื่อถือ: ลดเป็น "ปลอดภัย" ได้ก็ต่อเมื่อลิงก์ทุกอันอยู่ในโดเมนของผู้ส่ง
         # และไม่มีสัญญาณลิงก์ผิดปกติเลย (decisions.md ข้อ 18) ระบบลดระดับได้สองทาง คือข้อนี้
@@ -207,22 +187,13 @@ class PhishingAnalyzer:
                 indicators.insert(0, {"category": "trusted_sender", "phrases": [link_report.sender_domain]})
             else:
                 foreign = sorted({d for d in link_report.link_domains if d != link_report.sender_domain})
-                if reputation:  # ลิงก์อันตรายอาจอยู่ในโดเมนของผู้ส่งเอง (เว็บของผู้ส่งถูกเจาะ)
-                    foreign = sorted({m.host for m in reputation})
                 indicators.insert(0, {"category": "trusted_sender_not_applied", "phrases": foreign[:5]})
-        if reputation is None and self.url_checker is not None and link_report.urls:
-            # บอกผู้ใช้ว่าผลนี้ไม่รวมการตรวจกับ Google ไม่ใช่ปล่อยให้เข้าใจว่าตรวจแล้วไม่พบ
-            indicators.append({"category": UNAVAILABLE_CATEGORY, "phrases": []})
         highlights = self._build_highlights(suspicious_keywords, indicators)
 
         result_id = self._save_log(email, tokens, language, probability, classification, best_model, best_vector)
 
         elapsed_ms = (time.perf_counter() - start) * 1000
-        # ไม่เขียนลิงก์ลง log บันทึกแค่ผลของการตรวจกับ Safe Browsing
-        safe_browsing = "off" if self.url_checker is None else "fail" if reputation is None else len(reputation)
-        logger.log_info(
-            f"analyze: lang={language} p={probability:.4f} level={level} sb={safe_browsing} time={elapsed_ms:.1f}ms"
-        )
+        logger.log_info(f"analyze: lang={language} p={probability:.4f} level={level} time={elapsed_ms:.1f}ms")
         return self.generate_response({
             "result_id": result_id,
             "probability": probability,
@@ -281,18 +252,6 @@ class PhishingAnalyzer:
         fallback = [lang for lang in models if lang != preferred]
         return ([preferred] if preferred in models else []) + fallback
 
-    def _check_reputation(self, urls: list[str]) -> list[SafeBrowsingMatch] | None:
-        """ลิงก์ที่ Google รายงาน ([] = ตรวจแล้วไม่พบหรือไม่มีลิงก์, None = ปิดอยู่หรือตรวจไม่สำเร็จ)"""
-        if self.url_checker is None:
-            return None
-        if not urls:
-            return []
-        try:
-            return self.url_checker.check(urls)
-        except SafeBrowsingUnavailable as exc:
-            logger.log_error(f"ตรวจลิงก์กับ Google Safe Browsing ไม่สำเร็จ: {exc}")
-            return None
-
     @staticmethod
     def _keywords_for_highlight(terms: list[tuple[str, float]]) -> list[tuple[str, float]]:
         """
@@ -330,7 +289,7 @@ class PhishingAnalyzer:
         highlights = [{"phrase": word, "reason": "model_keyword", "weight": round(w, 4)} for word, w in keywords]
         for indicator in indicators:
             # สัญญาณจากลิงก์เป็นชื่อโดเมนปลายทาง ซึ่งมักไม่ปรากฏเป็นข้อความในอีเมล จึงไม่นำไปไฮไลต์
-            if indicator["category"] in LINK_CATEGORIES or indicator["category"] in SAFE_BROWSING_CATEGORIES \
+            if indicator["category"] in LINK_CATEGORIES \
                     or indicator["category"] in (SENDER_RULE_CATEGORY, VERIFIED_CATEGORY):
                 continue
             for phrase in indicator["phrases"]:
